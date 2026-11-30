@@ -580,8 +580,8 @@ export function drawChance(
   pushActivity(s, {
     at: now,
     type: 'system',
-    title: `🎲 ${memberName} mở Thẻ Cơ Hội: chuyển ${vnd(amount)} cho ${partnerName}`,
-    description: `${scenario.title} · Số góp hôm nay được điều chỉnh: -${vnd(amount)} của ${memberName}, +${vnd(amount)} cho ${partnerName}. Cả hai cần xác nhận lại 2/2.`,
+    title: `🎉 Chúc mừng ${memberName} mở được Cơ Hội trị giá ${vnd(amount)}`,
+    description: `${scenario.title} · Hai khoản góp hôm nay cần được xác nhận lại 2/2.`,
     status: 'done',
   })
 
@@ -589,7 +589,7 @@ export function drawChance(
     s,
     'milestone',
     `${memberName} mở thẻ cơ hội`,
-    `Số góp hôm nay: -${vnd(amount)} của ${memberName}, +${vnd(amount)} cho ${partnerName}. Hai khoản cần xác nhận lại 2/2.`,
+    `Chúc mừng bạn! Thẻ Cơ Hội hôm nay trị giá ${vnd(amount)}. Hai khoản góp cần được xác nhận lại 2/2.`,
     now,
     member,
     'all',
