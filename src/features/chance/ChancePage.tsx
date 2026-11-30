@@ -151,7 +151,7 @@ export default function ChancePage() {
     >
       {/* Page Header */}
       <PageHeader
-        title="Trạm vận may"
+        title="Cơ Hội & Khí Vận"
         onBack={() => nav('/')}
         right={
           <button
@@ -169,9 +169,28 @@ export default function ChancePage() {
         }
       />
 
+      <FadeInItem delay={0.025} y={14}>
+        <section className="relative mt-3 overflow-hidden rounded-[32px] border-2 border-white/80 bg-gradient-to-br from-[#312e81] via-[#6d28d9] to-[#db2777] p-5 text-white shadow-[0_18px_38px_rgba(109,40,217,.25)]">
+          <div aria-hidden className="absolute -right-8 -top-12 h-48 w-48 rounded-full border border-white/15" />
+          <div aria-hidden className="absolute -right-1 -top-5 h-36 w-36 rounded-full border border-white/20" />
+          <div aria-hidden className="absolute right-7 top-2 h-24 w-24 rounded-full border border-dashed border-white/25" />
+          <div aria-hidden className="absolute right-[4.3rem] top-[3.35rem] h-10 w-10 rounded-full bg-gradient-to-br from-amber-200 to-pink-200 shadow-[0_0_28px_rgba(251,207,232,.75)]" />
+          <div className="relative z-10 max-w-[75%]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-[.17em] text-violet-100 backdrop-blur-sm"><Sparkles size={11} /> Vòng quay tháng {monthKey.slice(5)}</div>
+            <h2 className="mt-3 text-[22px] font-black leading-tight tracking-tight">Mỗi ngày một bất ngờ</h2>
+            <p className="mt-1.5 text-[11px] font-bold leading-relaxed text-white/80">Chọn vận may chung hoặc tích lũy thẻ chiến thuật cho riêng mình.</p>
+          </div>
+          <div className="relative z-10 mt-4 flex items-center gap-2">
+            <div className="flex -space-x-2"><Avatar value={myMember?.avatar || 'girl'} size={27} className="ring-2 ring-white/80" /><Avatar value={partnerMember?.avatar || 'boy'} size={27} className="ring-2 ring-white/80" /></div>
+            <p className="text-[10px] font-extrabold text-white/85">{myMember?.name} & {partnerMember?.name}</p>
+          </div>
+          <div className="absolute bottom-4 right-5 z-10 grid h-10 w-10 place-items-center rounded-2xl border border-white/20 bg-white/15 text-white shadow-lg backdrop-blur-md"><Sparkles size={19} /></div>
+        </section>
+      </FadeInItem>
+
       {/* Couple luck dashboard */}
       <FadeInItem delay={0.05} y={12}>
-        <section className="relative mt-3.5 overflow-hidden rounded-[30px] border-2 border-white bg-white/85 p-4 shadow-[0_12px_30px_rgba(99,102,241,.10)] backdrop-blur-xl">
+        <section className="relative mt-3 overflow-hidden rounded-[30px] border-2 border-white bg-white/90 p-4 shadow-[0_14px_30px_rgba(99,102,241,.13)] backdrop-blur-xl">
           <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-100/80 blur-2xl" />
           <div className="relative flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -185,7 +204,7 @@ export default function ChancePage() {
                 <p className="text-[11px] font-bold text-slate-500">Tháng {monthKey.slice(5)} · tối đa 5 lượt mỗi loại</p>
               </div>
             </div>
-            <div className="shrink-0 rounded-2xl bg-indigo-50 px-3 py-2 text-center">
+            <div className="shrink-0 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-violet-100 px-3 py-2 text-center shadow-sm">
               <p className="text-[9px] font-black uppercase tracking-wide text-indigo-500">Hôm nay</p>
               <p className="mt-0.5 text-[11px] font-black text-indigo-900">
                 {todayChance ? (iOpenedChanceToday ? 'Bạn đã mở' : 'Đã có lượt') : 'Còn lượt chung'}
@@ -193,7 +212,7 @@ export default function ChancePage() {
             </div>
           </div>
 
-          <div className="relative mt-4 rounded-[24px] border border-slate-100 bg-gradient-to-br from-sky-50/90 via-white to-pink-50/90 p-3.5">
+          <div className="relative mt-4 rounded-[24px] border border-indigo-100/80 bg-gradient-to-br from-sky-50 via-white to-pink-50 p-3.5 shadow-inner">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[.14em] text-slate-500">Ảnh hưởng số dư tháng này</p>
@@ -202,13 +221,13 @@ export default function ChancePage() {
               <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-indigo-700 shadow-sm">Đối xứng</span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-emerald-100 bg-white/90 p-2.5">
+              <div className="rounded-2xl border border-emerald-100 bg-white p-2.5 shadow-sm">
                 <p className="truncate text-[10px] font-bold text-slate-500">Bạn · {myMember?.name}</p>
                 <p className={`mt-0.5 text-base font-black tabular-nums ${myAdj.total > 0 ? 'text-emerald-600' : myAdj.total < 0 ? 'text-rose-600' : 'text-slate-700'}`}>
                   {myAdj.total > 0 ? `+${vnd(myAdj.total)}` : myAdj.total < 0 ? `-${vnd(Math.abs(myAdj.total))}` : '0đ'}
                 </p>
               </div>
-              <div className="rounded-2xl border border-pink-100 bg-white/90 p-2.5">
+              <div className="rounded-2xl border border-pink-100 bg-white p-2.5 shadow-sm">
                 <p className="truncate text-[10px] font-bold text-slate-500">Người ấy · {partnerMember?.name}</p>
                 <p className={`mt-0.5 text-base font-black tabular-nums ${partnerAdj.total > 0 ? 'text-emerald-600' : partnerAdj.total < 0 ? 'text-rose-600' : 'text-slate-700'}`}>
                   {partnerAdj.total > 0 ? `+${vnd(partnerAdj.total)}` : partnerAdj.total < 0 ? `-${vnd(Math.abs(partnerAdj.total))}` : '0đ'}
@@ -218,12 +237,12 @@ export default function ChancePage() {
           </div>
 
           <div className="relative mt-3 grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-amber-100 bg-amber-50/75 p-2.5">
+            <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 to-orange-100/80 p-2.5 shadow-sm">
               <div className="flex items-center justify-between text-[11px] font-black text-amber-900"><span>Cơ Hội</span><span>{chanceCount}/5</span></div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-amber-100"><div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all" style={{ width: `${(chanceCount / 5) * 100}%` }} /></div>
               <p className="mt-1 text-[10px] font-bold text-amber-700">{todayChance ? (iOpenedChanceToday ? `Bạn nhận +${vnd(todayChance.amount)}` : `${partnerMember?.name} đã mở`) : '1 lượt chung mỗi ngày'}</p>
             </div>
-            <div className="rounded-2xl border border-violet-100 bg-violet-50/75 p-2.5">
+            <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-br from-violet-50 to-pink-100/80 p-2.5 shadow-sm">
               <div className="flex items-center justify-between text-[11px] font-black text-violet-900"><span>Khí Vận</span><span>{fortuneCount}/5</span></div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-pink-400 transition-all" style={{ width: `${(fortuneCount / 5) * 100}%` }} /></div>
               <p className="mt-1 text-[10px] font-bold text-violet-700">{myFortuneToday ? 'Đã rút hôm nay' : '1 thẻ riêng mỗi ngày'}</p>
@@ -238,7 +257,7 @@ export default function ChancePage() {
           onClick={() => setActiveTab('draw')}
           className={`flex-1 rounded-full py-2 px-1 text-[11.5px] font-black transition-all whitespace-nowrap text-center ${
             activeTab === 'draw'
-              ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-500 text-white shadow-md'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -249,7 +268,7 @@ export default function ChancePage() {
           onClick={() => setActiveTab('inventory')}
           className={`relative flex-1 rounded-full py-2 px-1 text-[11.5px] font-black transition-all whitespace-nowrap text-center ${
             activeTab === 'inventory'
-              ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-500 text-white shadow-md'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -260,7 +279,7 @@ export default function ChancePage() {
           onClick={() => setActiveTab('history')}
           className={`flex-1 rounded-full py-2 px-1 text-[11.5px] font-black transition-all whitespace-nowrap text-center ${
             activeTab === 'history'
-              ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-500 text-white shadow-md'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -277,10 +296,10 @@ export default function ChancePage() {
           </div>
 
           <FadeInItem delay={0.08} y={12}>
-            <section className="relative overflow-hidden rounded-[28px] border-2 border-white bg-white/95 p-4 shadow-[0_10px_26px_rgba(245,158,11,.12)]">
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-300 via-orange-400 to-rose-300" />
+            <section className="relative overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-br from-white via-[#fffaf0] to-[#ffefd9] p-4 shadow-[0_14px_30px_rgba(245,158,11,.16)]">
+              <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400" />
               <div className="flex items-start gap-3">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] bg-amber-50 text-amber-600 ring-1 ring-amber-100"><Sparkles size={23} /></div>
+                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[20px] bg-gradient-to-br from-amber-300 to-orange-500 text-white shadow-[0_7px_15px_rgba(249,115,22,.3)]"><Sparkles size={25} /></div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="text-base font-black text-[#1e1b4b]">Thẻ Cơ Hội</h3>
@@ -290,8 +309,8 @@ export default function ChancePage() {
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="rounded-2xl bg-emerald-50/80 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-wide text-emerald-700">Người mở</p><p className="mt-0.5 text-sm font-black text-emerald-700">+20.000–100.000đ</p></div>
-                <div className="rounded-2xl bg-rose-50/80 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-wide text-rose-700">Người ấy</p><p className="mt-0.5 text-sm font-black text-rose-700">−20.000–100.000đ</p></div>
+                <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-white to-emerald-100/80 px-3 py-2 shadow-sm"><p className="text-[9px] font-black uppercase tracking-wide text-emerald-700">Người mở</p><p className="mt-0.5 text-sm font-black text-emerald-700">+20.000–100.000đ</p></div>
+                <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-white to-rose-100/80 px-3 py-2 shadow-sm"><p className="text-[9px] font-black uppercase tracking-wide text-rose-700">Người ấy</p><p className="mt-0.5 text-sm font-black text-rose-700">−20.000–100.000đ</p></div>
               </div>
               {todayChance && (
                 <div className="mt-3 flex items-start gap-2 rounded-2xl bg-slate-50 px-3 py-2.5 text-[11px] font-bold leading-relaxed text-slate-600">
@@ -311,10 +330,10 @@ export default function ChancePage() {
           </FadeInItem>
 
           <FadeInItem delay={0.13} y={12}>
-            <section className="relative overflow-hidden rounded-[28px] border-2 border-white bg-white/95 p-4 shadow-[0_10px_26px_rgba(139,92,246,.11)]">
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-300 via-violet-400 to-pink-300" />
+            <section className="relative overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-br from-white via-[#faf7ff] to-[#f2eaff] p-4 shadow-[0_14px_30px_rgba(139,92,246,.16)]">
+              <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-sky-300 via-violet-500 to-pink-400" />
               <div className="flex items-start gap-3">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] bg-violet-50 text-violet-600 ring-1 ring-violet-100"><Package size={22} /></div>
+                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[20px] bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-[0_7px_15px_rgba(109,40,217,.25)]"><Package size={24} /></div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="text-base font-black text-[#1e1b4b]">Thẻ Khí Vận</h3>
@@ -323,7 +342,7 @@ export default function ChancePage() {
                   <p className="mt-1 text-xs font-bold leading-relaxed text-slate-500">Rút thẻ để cất vào túi, rồi chọn lúc phù hợp để kích hoạt lên bạn hoặc người ấy.</p>
                 </div>
               </div>
-              <div className="mt-3 rounded-2xl bg-gradient-to-r from-violet-50 to-pink-50 px-3 py-2.5 text-[11px] font-bold text-violet-800">Có thể nhận đòn bẩy, hoán đổi hoặc phần thưởng bất ngờ.</div>
+              <div className="mt-3 rounded-2xl border border-violet-100 bg-white/75 px-3 py-2.5 text-[11px] font-bold text-violet-800 shadow-sm">Có thể nhận đòn bẩy, hoán đổi hoặc phần thưởng bất ngờ.</div>
               {myFortuneToday && (
                 <div className="mt-3 flex items-start gap-2 rounded-2xl bg-emerald-50 px-3 py-2.5 text-[11px] font-bold text-emerald-800"><CheckCircle2 size={15} className="mt-0.5 shrink-0" /><span>Hôm nay bạn đã rút thẻ. Thẻ đang nằm trong túi đồ.</span></div>
               )}
