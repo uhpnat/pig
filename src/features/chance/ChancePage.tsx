@@ -493,25 +493,25 @@ export default function ChancePage() {
 
           <div className="grid grid-cols-2 items-stretch gap-3">
             <FadeInItem delay={0.08} y={12} className="h-full">
-              <motion.section whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#fffaf0] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.18)]">
-                <div className="relative overflow-hidden bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 px-3.5 py-3 text-white">
-                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full border border-white/30 bg-white/10" />
-                  <div aria-hidden className="absolute -bottom-7 right-14 h-14 w-14 rounded-full border border-white/25" />
-                  <div className="relative flex items-center gap-2.5">
-                    <motion.div animate={{ y: [0, -3, 0], rotate: [0, 3, -2, 0] }} transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/60 bg-white/20 text-white shadow-sm backdrop-blur-sm"><Sparkles size={20} /></motion.div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-white/90">Thẻ chung</span>
-                        <span className="rounded-full border border-white/40 bg-white/20 px-1.5 py-0.5 text-[8px] font-black text-white">{chanceCount}/5</span>
-                      </div>
-                      <h3 className="mt-0.5 text-[16px] font-black leading-tight text-white">Cơ Hội</h3>
-                      <p className="text-[9px] font-extrabold text-white/85">Đổi khoản góp hôm nay</p>
-                    </div>
+              <motion.section whileHover={{ y: -6, rotate: -0.35 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="group relative flex h-full min-h-[390px] flex-col overflow-hidden rounded-[30px] border border-white bg-gradient-to-b from-[#fff8ed] via-white to-white shadow-[0_16px_36px_rgba(234,145,54,.16)] ring-1 ring-amber-200/70">
+                <div className="relative min-h-[158px] overflow-hidden bg-gradient-to-br from-[#f6a928] via-[#ff8752] to-[#ed6290] px-3.5 pb-3.5 pt-3 text-white">
+                  <motion.div aria-hidden className="absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-22deg] bg-gradient-to-r from-transparent via-white/25 to-transparent" animate={{ x: ['0%', '360%'] }} transition={{ duration: 4.5, repeat: Infinity, repeatDelay: 1.8, ease: 'easeInOut' }} />
+                  <motion.div aria-hidden className="absolute -right-8 -top-12 h-36 w-36 rounded-full border border-white/30" animate={{ rotate: 360, scale: [1, 1.04, 1] }} transition={{ rotate: { duration: 24, repeat: Infinity, ease: 'linear' }, scale: { duration: 4, repeat: Infinity } }} />
+                  <div aria-hidden className="absolute -right-2 top-5 h-24 w-24 rounded-full border border-dashed border-white/40" />
+                  <motion.div aria-hidden animate={{ y: [0, -5, 0], rotate: [0, 8, 0] }} transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }} className="absolute right-5 top-8 grid h-[68px] w-[68px] place-items-center rounded-[24px] border border-white/45 bg-white/20 text-white shadow-[0_10px_24px_rgba(120,52,21,.2)] backdrop-blur-sm"><Sparkles size={29} strokeWidth={1.8} /></motion.div>
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="rounded-full border border-white/40 bg-white/15 px-2 py-1 text-[8px] font-black uppercase tracking-[.14em]">Lá bài đôi mình</span>
+                    <span className="rounded-full bg-[#8b3c30]/20 px-2 py-1 text-[9px] font-black text-white backdrop-blur-sm">{chanceCount}/5 lượt</span>
                   </div>
+                  <div className="relative z-10 mt-5 max-w-[62%]">
+                    <h3 className="text-[22px] font-black leading-none tracking-tight text-white drop-shadow-sm">Cơ Hội</h3>
+                    <p className="mt-2 text-[10px] font-bold leading-snug text-white/90">Một cú xoay bất ngờ cho quỹ hôm nay.</p>
+                  </div>
+                  <span className="absolute bottom-3 right-4 text-[8px] font-black uppercase tracking-[.2em] text-white/70">01 · DUO</span>
                 </div>
 
-                <div className="flex flex-1 flex-col px-3.5 pb-3.5">
-                  <div className="my-3 border-t border-dashed border-amber-200" />
+                <div className="relative flex flex-1 flex-col px-3.5 pb-3.5">
+                  <div className="-mx-1 mb-3 flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[.13em] text-amber-700"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" />Biến động trong ngày<span className="h-px flex-1 bg-gradient-to-r from-amber-200 to-transparent" /></div>
                   <p className="text-[10px] font-bold leading-relaxed text-slate-600">Vận may sẽ đổi khoản góp giữa hai bạn trong ngày.</p>
                   {!todayChance && (
                     <div className="mt-2.5 rounded-2xl border border-amber-100 bg-amber-50/80 px-2.5 py-2 text-center">
@@ -539,7 +539,7 @@ export default function ChancePage() {
                     {todayChance ? (
                       <div className="rounded-xl bg-amber-100 px-2 py-2 text-center text-[10px] font-black text-amber-800">Đã mở · hiện kết quả ở trên</div>
                     ) : (
-                      <button type="button" disabled={drawing || !canOpenChanceCard || chanceCount >= 5} onClick={handleDrawChance} className="btn btn-sm w-full disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
+                    <button type="button" disabled={drawing || !canOpenChanceCard || chanceCount >= 5} onClick={handleDrawChance} className="btn btn-sm w-full !rounded-2xl !shadow-[0_7px_18px_rgba(225,135,51,.23)] transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
                         {drawing ? 'Đang mở…' : chanceCount >= 5 ? 'Hết lượt tháng' : !canOpenChanceCard ? 'Cần góp chờ 2/2' : 'Mở Cơ Hội'}
                       </button>
                     )}
@@ -549,25 +549,26 @@ export default function ChancePage() {
             </FadeInItem>
 
             <FadeInItem delay={0.13} y={12} className="h-full">
-              <motion.section whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#f7f3ff] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.18)]">
-                <div className="relative overflow-hidden bg-gradient-to-br from-sky-500 via-violet-500 to-fuchsia-500 px-3.5 py-3 text-white">
-                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full border border-white/30 bg-white/10" />
-                  <div aria-hidden className="absolute -bottom-7 right-14 h-14 w-14 rounded-full border border-white/25" />
-                  <div className="relative flex items-center gap-2.5">
-                    <motion.div animate={{ y: [0, -3, 0], rotate: [0, -3, 2, 0] }} transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/60 bg-white/20 text-white shadow-sm backdrop-blur-sm"><Package size={20} /></motion.div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-white/90">Thẻ cá nhân</span>
-                        <span className="rounded-full border border-white/40 bg-white/20 px-1.5 py-0.5 text-[8px] font-black text-white">{fortuneCount}/5</span>
-                      </div>
-                      <h3 className="mt-0.5 text-[16px] font-black leading-tight text-white">Khí Vận</h3>
-                      <p className="text-[9px] font-extrabold text-white/85">Rút thẻ, dùng lúc phù hợp</p>
-                    </div>
+              <motion.section whileHover={{ y: -6, rotate: 0.35 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="group relative flex h-full min-h-[390px] flex-col overflow-hidden rounded-[30px] border border-white bg-gradient-to-b from-[#f5f4ff] via-white to-white shadow-[0_16px_36px_rgba(108,91,220,.17)] ring-1 ring-violet-200/70">
+                <div className="relative min-h-[158px] overflow-hidden bg-gradient-to-br from-[#438ce9] via-[#775be8] to-[#b450ce] px-3.5 pb-3.5 pt-3 text-white">
+                  <motion.div aria-hidden className="absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-22deg] bg-gradient-to-r from-transparent via-white/25 to-transparent" animate={{ x: ['0%', '360%'] }} transition={{ duration: 5, repeat: Infinity, repeatDelay: 2, ease: 'easeInOut' }} />
+                  <motion.div aria-hidden className="absolute -right-8 -top-12 h-36 w-36 rounded-full border border-white/30" animate={{ rotate: -360, scale: [1, 1.05, 1] }} transition={{ rotate: { duration: 30, repeat: Infinity, ease: 'linear' }, scale: { duration: 5, repeat: Infinity } }} />
+                  <div aria-hidden className="absolute -right-2 top-5 h-24 w-24 rounded-full border border-dashed border-white/40" />
+                  <motion.div aria-hidden animate={{ y: [0, -5, 0], rotate: [0, -7, 0] }} transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }} className="absolute right-5 top-8 h-[68px] w-[54px] rotate-[9deg] rounded-[15px] border border-white/70 bg-gradient-to-br from-white/45 to-white/10 shadow-[0_10px_24px_rgba(49,36,130,.28)] backdrop-blur-sm"><div className="absolute inset-1.5 grid place-items-center rounded-[10px] border border-white/50"><Package size={24} strokeWidth={1.8} /></div></motion.div>
+                  <motion.div aria-hidden animate={{ y: [0, -4, 0], rotate: [0, -5, 0] }} transition={{ duration: 3.6, repeat: Infinity, delay: 0.25, ease: 'easeInOut' }} className="absolute right-[58px] top-10 h-[56px] w-[43px] rotate-[-11deg] rounded-[12px] border border-white/45 bg-white/25 shadow-md" />
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="rounded-full border border-white/40 bg-white/15 px-2 py-1 text-[8px] font-black uppercase tracking-[.14em]">Bộ sưu tập riêng</span>
+                    <span className="rounded-full bg-[#38277d]/25 px-2 py-1 text-[9px] font-black text-white backdrop-blur-sm">{fortuneCount}/5 lượt</span>
                   </div>
+                  <div className="relative z-10 mt-5 max-w-[62%]">
+                    <h3 className="text-[22px] font-black leading-none tracking-tight text-white drop-shadow-sm">Khí Vận</h3>
+                    <p className="mt-2 text-[10px] font-bold leading-snug text-white/90">Tích thẻ hay, chọn đúng thời điểm.</p>
+                  </div>
+                  <span className="absolute bottom-3 right-4 text-[8px] font-black uppercase tracking-[.2em] text-white/70">02 · LUCK</span>
                 </div>
 
-                <div className="flex flex-1 flex-col px-3.5 pb-3.5">
-                  <div className="my-3 border-t border-dashed border-violet-200" />
+                <div className="relative flex flex-1 flex-col px-3.5 pb-3.5">
+                  <div className="-mx-1 mb-3 flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[.13em] text-violet-700"><span className="h-1.5 w-1.5 rounded-full bg-violet-400" />Chiến thuật cho hai bạn<span className="h-px flex-1 bg-gradient-to-r from-violet-200 to-transparent" /></div>
                   <p className="text-[10px] font-bold leading-relaxed text-slate-600">Tích lũy thẻ chiến thuật để hỗ trợ khoản góp sau này.</p>
                   <div className="mt-2.5 rounded-2xl bg-[#f7f4ff] px-2.5 py-2 text-center">
                     <p className="text-[9px] font-black uppercase tracking-wide text-violet-600">Các loại thẻ</p>
@@ -586,7 +587,7 @@ export default function ChancePage() {
                     {myTodayFortune ? (
                       <div className="rounded-xl bg-violet-100 px-2 py-2 text-center text-[10px] font-black text-violet-800">Bạn đã mở · hiện kết quả ở trên</div>
                     ) : (
-                      <button type="button" disabled={drawing || fortuneCount >= 5} onClick={handleDrawFortune} className="btn btn-violet btn-sm w-full disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
+                      <button type="button" disabled={drawing || fortuneCount >= 5} onClick={handleDrawFortune} className="btn btn-violet btn-sm w-full !rounded-2xl !shadow-[0_7px_18px_rgba(115,91,220,.23)] transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
                         {drawing ? 'Đang rút…' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Rút Khí Vận'}
                       </button>
                     )}
