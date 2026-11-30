@@ -25,7 +25,8 @@ export default function ChancePage() {
     chance?: ChanceEvent
     fortune?: FortuneCard
     flipped: boolean
-  }>({ open: false, type: 'chance', flipped: false })
+    loading: boolean
+  }>({ open: false, type: 'chance', flipped: false, loading: false })
 
   const [activatingCard, setActivatingCard] = useState<FortuneCard | null>(null)
   const [targetMember, setTargetMember] = useState<MemberId>('b')
@@ -74,6 +75,7 @@ export default function ChancePage() {
     }
 
     setDrawing(true)
+    setRevealModal({ open: true, type: 'chance', flipped: false, loading: true })
     try {
       const res = await run(repo.drawChance(myMemberId))
       if (res) {
@@ -82,13 +84,16 @@ export default function ChancePage() {
           type: 'chance',
           chance: res.event,
           flipped: false,
+          loading: false,
         })
         setTimeout(() => {
           setRevealModal((prev) => ({ ...prev, flipped: true }))
           celebrate()
           toast(`Bạn nhận +${vnd(res.event.amount)}, đối xứng trừ -${vnd(res.event.amount)} cho ${partnerMember?.name}!`)
-        }, 550)
-      }
+        }, 90)
+      } else setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
+    } catch {
+      setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
     } finally {
       setDrawing(false)
     }
@@ -106,6 +111,7 @@ export default function ChancePage() {
     }
 
     setDrawing(true)
+    setRevealModal({ open: true, type: 'fortune', flipped: false, loading: true })
     try {
       const res = await run(repo.drawFortune(myMemberId))
       if (res) {
@@ -114,13 +120,16 @@ export default function ChancePage() {
           type: 'fortune',
           fortune: res.card,
           flipped: false,
+          loading: false,
         })
         setTimeout(() => {
           setRevealModal((prev) => ({ ...prev, flipped: true }))
           celebrate()
           toast(`Đã lưu ${res.card.name} vào túi đồ.`)
-        }, 550)
-      }
+        }, 90)
+      } else setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
+    } catch {
+      setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
     } finally {
       setDrawing(false)
     }
@@ -568,98 +577,91 @@ export default function ChancePage() {
         </div>
       )}
 
-      {/* 6. 3D REVEAL CARD FLIP MODAL */}
+      {/* Game-style instant reveal */}
       <AnimatePresence>
         {revealModal.open && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#100b2b]/90 p-4 backdrop-blur-lg"
+            style={{ backgroundImage: 'radial-gradient(circle at 50% 36%, rgba(124,58,237,.42), transparent 42%), radial-gradient(circle at 12% 85%, rgba(236,72,153,.25), transparent 32%)' }}
           >
-            <div className="relative w-full max-w-sm [perspective:1000px]">
+            <div aria-hidden className="pointer-events-none absolute left-[12%] top-[13%] h-1 w-1 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,.7)]" />
+            <div aria-hidden className="pointer-events-none absolute right-[17%] top-[22%] h-1.5 w-1.5 rounded-full bg-amber-200 shadow-[0_0_14px_5px_rgba(253,230,138,.65)]" />
+            <div aria-hidden className="pointer-events-none absolute bottom-[18%] left-[24%] h-1.5 w-1.5 rounded-full bg-pink-200 shadow-[0_0_14px_5px_rgba(251,207,232,.65)]" />
+            <div className="relative w-full max-w-[350px] [perspective:1200px]">
+              <div className="absolute -inset-3 rounded-[38px] bg-gradient-to-br from-amber-300/30 via-fuchsia-400/25 to-indigo-400/30 blur-xl" />
               <div
-                className="relative h-[420px] w-full transition-transform duration-700 [transform-style:preserve-3d]"
-                style={{
-                  transform: revealModal.flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                }}
+                className="relative h-[455px] w-full transition-transform duration-500 [transform-style:preserve-3d]"
+                style={{ transform: revealModal.flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
               >
-                {/* CARD BACK */}
+                {/* Animated card back while the result is being prepared */}
                 <div
-                  className="absolute inset-0 flex flex-col items-center justify-center rounded-[32px] border-4 border-white/80 p-6 text-white shadow-2xl [backface-visibility:hidden]"
-                  style={{
-                    background:
-                      revealModal.type === 'chance'
-                        ? 'radial-gradient(circle at center, #fbbf24 0%, #ea580c 50%, #7c2d12 100%)'
-                        : 'radial-gradient(circle at center, #c084fc 0%, #9333ea 50%, #3b0764 100%)',
-                  }}
+                  className="absolute inset-0 flex flex-col items-center overflow-hidden rounded-[32px] border border-white/70 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]"
+                  style={{ background: revealModal.type === 'chance' ? 'linear-gradient(145deg,#7c2d12 0%,#ea580c 45%,#fbbf24 100%)' : 'linear-gradient(145deg,#312e81 0%,#7c3aed 48%,#ec4899 100%)' }}
                 >
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
-                    <Sparkles size={36} className="text-white" />
+                  <div aria-hidden className="absolute inset-2 rounded-[26px] border border-white/35" />
+                  <div aria-hidden className="absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/20" />
+                  <div aria-hidden className="absolute -bottom-16 -left-14 h-52 w-52 rounded-full border border-white/15" />
+                  <div className="relative z-10 flex w-full items-center justify-between text-[9px] font-black uppercase tracking-[.2em] text-white/80">
+                    <span>Piggy Duo</span><span>{revealModal.type === 'chance' ? 'Chance Drop' : 'Fortune Drop'}</span>
                   </div>
-                  <h3 className="mt-4 text-xl font-black uppercase tracking-wider">
-                    {revealModal.type === 'chance' ? 'Thẻ Cơ Hội' : 'Thẻ Khí Vận'}
-                  </h3>
-                  <p className="mt-2 text-xs font-bold text-white/80">Đang lật mở bí mật...</p>
+                  <div className="relative z-10 my-auto flex flex-col items-center">
+                    <motion.div
+                      animate={revealModal.loading ? { rotate: [0, 8, -8, 0], scale: [1, 1.06, 1] } : { rotate: 0, scale: [1, 1.08, 1] }}
+                      transition={revealModal.loading ? { duration: 1.25, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.5 }}
+                      className="grid h-28 w-28 place-items-center rounded-[34px] border border-white/40 bg-white/15 shadow-[inset_0_1px_20px_rgba(255,255,255,.25),0_12px_35px_rgba(0,0,0,.18)] backdrop-blur-md"
+                    >
+                      <Sparkles size={52} strokeWidth={1.8} className="drop-shadow-lg" />
+                    </motion.div>
+                    <h3 className="mt-7 text-2xl font-black tracking-wide">{revealModal.loading ? 'Đang xào thẻ…' : 'Lật mở!'}</h3>
+                    <p className="mt-2 text-center text-xs font-bold text-white/80">{revealModal.loading ? 'Vận may đang tìm đúng chủ nhân' : 'Kết quả đã sẵn sàng'}</p>
+                    <div className="mt-5 flex gap-1.5">
+                      {[0, 1, 2].map((i) => <motion.span key={i} animate={revealModal.loading ? { y: [0, -6, 0], opacity: [.45, 1, .45] } : { opacity: 1 }} transition={{ duration: .8, delay: i * .14, repeat: revealModal.loading ? Infinity : 0 }} className="h-1.5 w-1.5 rounded-full bg-white" />)}
+                    </div>
+                  </div>
+                  <p className="relative z-10 w-full text-center text-[9px] font-black uppercase tracking-[.22em] text-white/65">Chạm vào vận may của hai bạn</p>
                 </div>
 
-                {/* CARD FRONT */}
+                {/* Prize card */}
                 <motion.div
-                  className="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[32px] border-4 border-white p-6 text-center text-white shadow-2xl [backface-visibility:hidden] [transform:rotateY(180deg)]"
-                  style={{
-                    background:
-                      revealModal.type === 'chance'
-                        ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 40%, #ea580c 100%)'
-                        : 'linear-gradient(135deg, #9333ea 0%, #7928ca 40%, #ec4899 100%)',
-                  }}
+                  className="absolute inset-0 flex flex-col overflow-hidden rounded-[32px] border border-white/80 p-5 text-center text-white shadow-[0_24px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                  style={{ background: revealModal.type === 'chance' ? 'linear-gradient(150deg,#fbbf24 0%,#f97316 48%,#e11d48 100%)' : 'linear-gradient(150deg,#6366f1 0%,#9333ea 48%,#db2777 100%)' }}
                 >
-                  <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-white/80">
-                    <span>{revealModal.type === 'chance' ? 'Biến động số dư' : 'Thẻ chiến thuật'}</span>
-                    <span>Tháng {monthKey.split('-')[1]}</span>
+                  <div aria-hidden className="absolute inset-2 rounded-[25px] border border-white/35" />
+                  <div aria-hidden className="absolute -right-12 -top-12 h-44 w-44 rounded-full border border-white/20" />
+                  <div className="relative z-10 flex items-center justify-between text-[9px] font-black uppercase tracking-[.18em] text-white/80">
+                    <span>{revealModal.type === 'chance' ? 'Vận may gọi tên' : 'Thẻ chiến thuật'}</span><span>Tháng {monthKey.slice(5)}</span>
                   </div>
-
                   {revealModal.type === 'chance' && revealModal.chance && (
-                    <div className="my-auto">
-                      <h2 className="text-xl font-black text-white">Bạn nhận được</h2>
-                      <div className="mt-2 inline-block rounded-2xl bg-white/20 px-4 py-2 backdrop-blur-md">
-                        <span className="text-3xl font-black text-yellow-100 tabular-nums">
-                          +{vnd(revealModal.chance.amount)}
-                        </span>
-                      </div>
-                      <p className="mt-3 text-xs font-bold leading-relaxed text-white/90">
-                        {revealModal.chance.description}
-                      </p>
-                      <div className="mt-3 rounded-xl bg-black/20 p-2 text-[11px] font-bold text-yellow-200">
-                        <p>
-                          Đối xứng trừ: -{vnd(revealModal.chance.amount)} cho {partnerMember?.name}
-                        </p>
-                      </div>
+                    <div className="relative z-10 my-auto">
+                      <p className="text-xs font-black uppercase tracking-[.18em] text-white/80">Bạn nhận được</p>
+                      <h2 className="mt-2 text-[42px] font-black leading-none tabular-nums drop-shadow-lg">+{vnd(revealModal.chance.amount)}</h2>
+                      <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-white/70" />
+                      <h3 className="mt-3 text-base font-black leading-tight">{revealModal.chance.title}</h3>
+                      <p className="mt-2 text-[11px] font-bold leading-relaxed text-white/90">{revealModal.chance.description}</p>
+                      <div className="mt-4 rounded-2xl border border-white/25 bg-black/15 px-3 py-2 text-[10px] font-black text-white/90 backdrop-blur-sm">Đối xứng −{vnd(revealModal.chance.amount)} cho {partnerMember?.name}</div>
                     </div>
                   )}
-
                   {revealModal.type === 'fortune' && revealModal.fortune && (
-                    <div className="my-auto">
-                      <h2 className="text-xl font-black">{revealModal.fortune.name}</h2>
-                      <p className="mt-2 text-xs font-bold leading-relaxed text-white/90">
-                        {revealModal.fortune.description}
-                      </p>
-                      <div className="mt-4 inline-flex items-center gap-1 rounded-full bg-white/25 px-3 py-1 text-[11px] font-black text-pink-100">
-                        Đã lưu vào túi đồ
-                      </div>
+                    <div className="relative z-10 my-auto">
+                      <div className="mx-auto grid h-20 w-20 place-items-center rounded-[26px] border border-white/35 bg-white/15 text-5xl shadow-lg backdrop-blur-sm">{revealModal.fortune.icon}</div>
+                      <p className="mt-4 text-[9px] font-black uppercase tracking-[.2em] text-white/80">Thẻ mới nhận</p>
+                      <h2 className="mt-1 text-xl font-black leading-tight">{revealModal.fortune.name}</h2>
+                      <p className="mt-2 text-[11px] font-bold leading-relaxed text-white/90">{revealModal.fortune.description}</p>
+                      <div className="mt-4 inline-flex rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[10px] font-black backdrop-blur-sm">Đã thêm vào túi thẻ</div>
                     </div>
                   )}
-
                   <button
                     type="button"
                     onClick={() => {
                       setRevealModal((prev) => ({ ...prev, open: false }))
-                      if (revealModal.type === 'fortune') {
-                        setActiveTab('inventory')
-                      }
+                      if (revealModal.type === 'fortune') setActiveTab('inventory')
                     }}
-                    className="w-full rounded-full border-0 bg-white py-3 text-xs font-black text-[#1e1b4b] shadow-xl hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
+                    className="relative z-10 mt-auto w-full rounded-full border-0 bg-white py-3 text-xs font-black text-[#24144e] shadow-[0_8px_22px_rgba(38,17,79,.25)] transition-transform active:scale-95"
                   >
-                    {revealModal.type === 'fortune' ? 'Xem túi đồ' : 'Hoàn tất'}
+                    {revealModal.type === 'fortune' ? 'Mở túi thẻ' : 'Nhận vận may'}
                   </button>
                 </motion.div>
               </div>
@@ -667,7 +669,6 @@ export default function ChancePage() {
           </motion.div>
         )}
       </AnimatePresence>
-
       {/* 7. USE FORTUNE CARD MODAL */}
       <Modal
         open={Boolean(activatingCard)}
