@@ -95,10 +95,10 @@ function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#4c1d95'
     ctx.font = '900 17px Nunito, system-ui, sans-serif'
-    ctx.fillText('CÀO ĐỂ LỘ KẾT QUẢ', rect.width / 2, rect.height / 2 - 12)
+    ctx.fillText('CÀO ĐỂ XEM KHOẢN GÓP', rect.width / 2, rect.height / 2 - 12)
     ctx.fillStyle = 'rgba(76,29,149,.72)'
     ctx.font = '800 12px Nunito, system-ui, sans-serif'
-    ctx.fillText('Cào phủ rộng để lộ số tiền', rect.width / 2, rect.height / 2 + 18)
+    ctx.fillText('Xem khoản góp mới của cả hai', rect.width / 2, rect.height / 2 + 18)
   }, [])
 
   const scratchAt = (canvas: HTMLCanvasElement, x: number, y: number) => {
@@ -892,24 +892,38 @@ export default function ChancePage() {
                       transition={{ duration: chanceIncreasesOpenerContribution(revealModal.chance) ? 0.65 : 0.8 }}
                     >
                       <p className={`text-xs font-black uppercase tracking-[.12em] ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-600' : 'text-amber-700'}`}>{chanceIncreasesOpenerContribution(revealModal.chance) ? '🥲 Hôm nay hơi kém may rồi!' : '🎉 Chúc mừng bạn được giảm!'}</p>
-                      <h2 className={`mt-2 text-[42px] font-black leading-none tabular-nums ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-700' : 'text-amber-700'}`}>
-                        <RollingContribution from={0} to={revealModal.chance.amount} active={chanceOutcomeRevealed} className="inline-block min-w-[2ch]" />
-                      </h2>
                       <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-violet-200" />
-                      <h3 className="mt-3 text-base font-black leading-tight">{chanceIncreasesOpenerContribution(revealModal.chance) ? 'Số tiền góp hôm nay tăng' : 'Số tiền góp hôm nay giảm'}</h3>
+                      <h3 className="mt-3 text-base font-black leading-tight">Khoản góp hôm nay của hai bạn</h3>
                       <p className="mt-2 text-[11px] font-bold leading-relaxed text-slate-600">{revealModal.chance.title} · {revealModal.chance.description}</p>
-                      <div className="mt-4 grid grid-cols-2 divide-x divide-violet-100 rounded-2xl border border-violet-100 bg-white/90 py-2">
-                        {[revealModal.chance.member, revealModal.chance.partner].map((personId) => (
-                          <div key={personId} className="min-w-0 px-2">
-                            <p className="truncate text-[9px] font-extrabold text-slate-500">{state.journey?.members[personId]?.name}</p>
-                            <RollingContribution
-                              from={chanceStartingAmountFor(personId)}
-                              to={chanceFinalAmountFor(personId)}
-                              active={chanceOutcomeRevealed}
-                              className="mt-0.5 block truncate text-[13px] font-black tabular-nums text-[#1e1b4b]"
-                            />
-                          </div>
-                        ))}
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        {[revealModal.chance.member, revealModal.chance.partner].map((personId) => {
+                          const before = chanceStartingAmountFor(personId)
+                          const after = chanceFinalAmountFor(personId)
+                          const difference = after - before
+                          const isIncrease = difference > 0
+                          return (
+                            <motion.div
+                              key={personId}
+                              initial={{ y: 8, opacity: 0.7 }}
+                              animate={{ y: 0, opacity: 1 }}
+                              transition={{ duration: 0.3, delay: personId === revealModal.chance?.member ? 0.05 : 0.18 }}
+                              className={`min-w-0 rounded-2xl border p-2.5 ${isIncrease ? 'border-rose-200 bg-rose-50/80' : difference < 0 ? 'border-emerald-200 bg-emerald-50/80' : 'border-violet-100 bg-white/90'}`}
+                            >
+                              <p className="truncate text-[9px] font-extrabold text-slate-500">{state.journey?.members[personId]?.name}</p>
+                              <p className="mt-1 truncate text-[9px] font-bold text-slate-400">Trước {vnd(before)}</p>
+                              <RollingContribution
+                                from={before}
+                                to={after}
+                                active={chanceOutcomeRevealed}
+                                className="mt-0.5 block truncate text-[15px] font-black tabular-nums text-[#1e1b4b]"
+                              />
+                              <p className="text-[8px] font-extrabold uppercase tracking-wide text-slate-400">Cần góp</p>
+                              <p className={`mt-1 text-[9px] font-black ${isIncrease ? 'text-rose-600' : difference < 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                                {difference > 0 ? `↑ Tăng ${vnd(difference)}` : difference < 0 ? `↓ Giảm ${vnd(Math.abs(difference))}` : 'Không đổi'}
+                              </p>
+                            </motion.div>
+                          )
+                        })}
                       </div>
                     </motion.div>
                   )}
