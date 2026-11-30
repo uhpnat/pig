@@ -76,6 +76,8 @@ export function DailyConfirmationCard({
   }
 
   const isMyMale = myMember?.gender === 'male'
+  const myTodayAmount = myDailyC?.amount ?? reveal.amounts[myMemberId]
+  const partnerTodayAmount = partnerDailyC?.amount ?? reveal.amounts[partnerMemberId]
   const myDone = myDailyC?.status === 'confirmed'
   const iConfirmedMine = myDailyBy.includes(myMemberId)
 
@@ -109,7 +111,7 @@ export function DailyConfirmationCard({
             </span>
           </div>
           <p className={`mt-1 text-base font-black tabular-nums ${isMyMale ? 'text-sky-700' : 'text-pink-700'}`}>
-            +{vnd(reveal.amounts[myMemberId])}
+            +{vnd(myTodayAmount)}
           </p>
           {myDone ? (
             <span className="mt-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-black text-emerald-700">
@@ -142,7 +144,7 @@ export function DailyConfirmationCard({
             <span className="truncate text-xs font-black text-[#1e1b4b]">{partnerMember?.name}</span>
           </div>
           <p className="mt-1 text-base font-black text-purple-800 tabular-nums">
-            +{vnd(reveal.amounts[partnerMemberId])}
+            +{vnd(partnerTodayAmount)}
           </p>
           {partnerDone ? (
             <span className="mt-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-black text-emerald-800">
