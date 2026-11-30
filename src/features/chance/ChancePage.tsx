@@ -7,7 +7,7 @@ import {
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, FadeInItem, Modal, PageHeader } from '@/components/ui'
-import { areDailyContributionsConfirmed } from '@/domain/actions'
+import { areDailyContributionsAwaitingConfirmation } from '@/domain/actions'
 import { fmtDateTime, vnd } from '@/domain/format'
 import { getMonthlyAdjustments } from '@/domain/stats'
 import type { ChanceEvent, FortuneCard, MemberId } from '@/domain/types'
@@ -42,7 +42,8 @@ export default function ChancePage() {
   // Rule: Only 1 person in the couple can open Chance per day!
   const todayChance = (state.chanceEvents ?? []).find((e) => e.date === today)
   const iOpenedChanceToday = !!todayChance && todayChance.member === myMemberId
-  const canOpenBonusCards = areDailyContributionsConfirmed(state, today)
+  const canOpenChanceCard = areDailyContributionsAwaitingConfirmation(state, today)
+  const canUseFortuneCard = canOpenChanceCard
 
   // Individual daily draw limit for Fortune
   const myFortuneToday = (state.fortuneCards ?? []).some((c) => c.member === myMemberId && c.date === today)
@@ -138,6 +139,10 @@ export default function ChancePage() {
   // Handle Activate Fortune Card
   const handleActivateCard = async () => {
     if (!activatingCard) return
+    if (!canUseFortuneCard) {
+      toast('Chỉ sử dụng thẻ khi khoản góp của cả hai hôm nay vẫn đang chờ xác nhận 2/2.', 'error')
+      return
+    }
     const target = targetMember
     const ok = await run(repo.useFortuneCard(activatingCard.id, myMemberId, target))
     if (ok) {
@@ -217,7 +222,7 @@ export default function ChancePage() {
             <div className="shrink-0 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-violet-100 px-3 py-2 text-center shadow-sm">
               <p className="text-[9px] font-black uppercase tracking-wide text-indigo-500">Hôm nay</p>
               <p className="mt-0.5 text-[11px] font-black text-indigo-900">
-                {!canOpenBonusCards ? 'Chờ xác nhận 2/2' : todayChance ? (iOpenedChanceToday ? 'Bạn đã mở' : 'Đã có lượt') : 'Còn lượt chung'}
+                {todayChance ? (iOpenedChanceToday ? 'Bạn đã mở' : 'Đã có lượt') : canOpenChanceCard ? 'Có thể mở' : 'Cần góp chờ 2/2'}
               </p>
             </div>
           </div>
@@ -302,13 +307,13 @@ export default function ChancePage() {
         <div className="mt-4 space-y-3">
           <div className="px-1">
             <p className="text-[10px] font-black uppercase tracking-[.16em] text-indigo-500">Chọn một lối chơi</p>
-            <p className="mt-0.5 text-xs font-bold text-slate-500">Cả hai thẻ chỉ mở khi khoản góp hôm nay đã xác nhận đủ 2/2.</p>
+            <p className="mt-0.5 text-xs font-bold text-slate-500">Cơ Hội bốc khi cả hai khoản góp còn chờ 2/2; Khí Vận kiểm tra điều kiện lúc sử dụng.</p>
           </div>
 
-          {!canOpenBonusCards && (
+          {!canOpenChanceCard && !todayChance && (
             <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-extrabold leading-relaxed text-amber-900">
               <Lock size={15} className="mt-0.5 shrink-0" />
-              <span>Mở số tiền hôm nay, sau đó cả hai cùng xác nhận khoản góp của nhau. Khi đủ 2/2, hai thẻ sẽ được mở khoá.</span>
+              <span>Cơ Hội sẽ mở khi có kết quả hôm nay và khoản góp của mỗi người vẫn đang chờ xác nhận 2/2.</span>
             </div>
           )}
 
@@ -339,8 +344,8 @@ export default function ChancePage() {
                   <div className="mt-auto pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-[9px] font-black text-slate-500"><span>Lượt tháng</span><span>{chanceCount}/5</span></div>
                     <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-amber-100"><div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style={{ width: `${Math.min(100, chanceCount / 5 * 100)}%` }} /></div>
-                    <button type="button" disabled={drawing || !canOpenBonusCards || Boolean(todayChance) || chanceCount >= 5} onClick={handleDrawChance} className="w-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-2.5 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(249,115,22,.25)] transition-transform active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
-                      {drawing ? 'Đang mở…' : !canOpenBonusCards ? 'Chờ xác nhận 2/2' : todayChance ? 'Đã mở hôm nay' : chanceCount >= 5 ? 'Hết lượt tháng' : 'Mở Cơ Hội'}
+                    <button type="button" disabled={drawing || !canOpenChanceCard || Boolean(todayChance) || chanceCount >= 5} onClick={handleDrawChance} className="w-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-2.5 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(249,115,22,.25)] transition-transform active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
+                      {drawing ? 'Đang mở…' : todayChance ? 'Đã mở hôm nay' : chanceCount >= 5 ? 'Hết lượt tháng' : !canOpenChanceCard ? 'Cần góp chờ 2/2' : 'Mở Cơ Hội'}
                     </button>
                   </div>
                 </div>
@@ -371,8 +376,8 @@ export default function ChancePage() {
                   <div className="mt-auto pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-[9px] font-black text-slate-500"><span>Lượt tháng</span><span>{fortuneCount}/5</span></div>
                     <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500" style={{ width: `${Math.min(100, fortuneCount / 5 * 100)}%` }} /></div>
-                    <button type="button" disabled={drawing || !canOpenBonusCards || myFortuneToday || fortuneCount >= 5} onClick={handleDrawFortune} className="w-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-500 px-2 py-2.5 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(139,92,246,.25)] transition-transform active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
-                      {drawing ? 'Đang rút…' : !canOpenBonusCards ? 'Chờ xác nhận 2/2' : myFortuneToday ? 'Đã rút hôm nay' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Rút Khí Vận'}
+                    <button type="button" disabled={drawing || myFortuneToday || fortuneCount >= 5} onClick={handleDrawFortune} className="w-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-500 px-2 py-2.5 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(139,92,246,.25)] transition-transform active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
+                      {drawing ? 'Đang rút…' : myFortuneToday ? 'Đã rút hôm nay' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Rút Khí Vận'}
                     </button>
                   </div>
                 </div>
@@ -382,7 +387,7 @@ export default function ChancePage() {
 
           <div className="rounded-[22px] border border-indigo-100 bg-white/80 p-3 text-[10px] font-bold leading-relaxed text-slate-500 shadow-sm">
             <p className="font-black text-indigo-900">Điều kiện mở thẻ</p>
-            <p className="mt-0.5">Cần có kết quả mở số hôm nay và cả hai người phải xác nhận khoản góp của từng người (2/2). Quy tắc này áp dụng cho cả Cơ Hội và Khí Vận.</p>
+            <p className="mt-0.5">Cơ Hội chỉ bốc khi cả hai khoản góp hôm nay chưa xác nhận 2/2. Khí Vận có thể rút và cất trước; chỉ khi sử dụng thẻ mới cần cả hai khoản góp vẫn chưa xác nhận 2/2.</p>
           </div>
         </div>
       )}
@@ -410,6 +415,13 @@ export default function ChancePage() {
               </button>
             ))}
           </div>
+
+          {!canUseFortuneCard && (
+            <div className="flex items-start gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-2.5 text-[11px] font-extrabold leading-relaxed text-violet-900">
+              <Lock size={15} className="mt-0.5 shrink-0" />
+              <span>Chỉ sử dụng thẻ khi khoản góp của cả hai hôm nay vẫn đang chờ xác nhận 2/2. Bạn vẫn có thể rút và cất thẻ trước.</span>
+            </div>
+          )}
 
           {displayedCards.length === 0 ? (
             <div className="mt-8 flex flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-purple-200 bg-white/60 p-8 text-center">
@@ -468,13 +480,15 @@ export default function ChancePage() {
                     {!card.used && (
                       <button
                         type="button"
+                        disabled={!canUseFortuneCard}
+                        title={!canUseFortuneCard ? 'Cả hai khoản góp hôm nay cần vẫn đang chờ xác nhận 2/2' : undefined}
                         onClick={() => {
                           setActivatingCard(card)
                           setTargetMember(myMemberId === 'a' ? 'b' : 'a')
                         }}
-                        className="shrink-0 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 px-3.5 py-1.5 text-xs font-black text-white shadow-sm active:scale-95 transition-transform"
+                        className="shrink-0 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 px-3.5 py-1.5 text-xs font-black text-white shadow-sm transition-transform active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
                       >
-                        Sử dụng
+                        {canUseFortuneCard ? 'Sử dụng' : 'Chờ 2/2'}
                       </button>
                     )}
                   </div>
@@ -682,6 +696,12 @@ export default function ChancePage() {
               <p className="mt-0.5 text-xs font-bold text-purple-700">{activatingCard.description}</p>
             </div>
 
+            {!canUseFortuneCard && (
+              <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-bold leading-relaxed text-amber-900">
+                Chưa thể sử dụng: khoản góp của cả hai người trong ngày phải vẫn ở trạng thái chờ xác nhận 2/2.
+              </p>
+            )}
+
             <div className="mt-4">
               <label className="block text-xs font-black text-slate-700">Chọn người áp dụng:</label>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -729,10 +749,11 @@ export default function ChancePage() {
               </button>
               <button
                 type="button"
+                disabled={!canUseFortuneCard}
                 onClick={handleActivateCard}
-                className="flex-1 rounded-full border-0 bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-xs font-black text-white shadow-md active:scale-95 hover:brightness-105 transition-all"
+                className="flex-1 rounded-full border-0 bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-xs font-black text-white shadow-md transition-all hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
               >
-                Xác nhận dùng
+                {canUseFortuneCard ? 'Xác nhận dùng' : 'Chờ khoản góp 2/2'}
               </button>
             </div>
           </div>
