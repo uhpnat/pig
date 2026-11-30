@@ -511,33 +511,28 @@ export default function ChancePage() {
                 </div>
 
                 <div className="relative flex flex-1 flex-col px-3.5 pb-3.5">
-                  <div className="-mx-1 mb-3 flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[.13em] text-amber-700"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" />Biến động trong ngày<span className="h-px flex-1 bg-gradient-to-r from-amber-200 to-transparent" /></div>
-                  <p className="text-[10px] font-bold leading-relaxed text-slate-600">Vận may sẽ đổi khoản góp giữa hai bạn trong ngày.</p>
-                  {!todayChance && (
-                    <div className="mt-2.5 rounded-2xl border border-amber-100 bg-amber-50/80 px-2.5 py-2 text-center">
-                      <p className="text-[8px] font-black uppercase tracking-[.12em] text-amber-700">Mức điều chỉnh ngẫu nhiên</p>
-                      <p className="mt-0.5 text-sm font-black tabular-nums text-amber-800">Tối đa 100.000đ</p>
-                    </div>
-                  )}
-                  {todayChance && (
-                    <div className={`mt-2.5 rounded-2xl border p-2.5 text-center ${chanceIncreasesOpenerContribution(todayChance) ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50/70'}`}>
-                      <p className={`text-[9px] font-black uppercase tracking-wide ${chanceIncreasesOpenerContribution(todayChance) ? 'text-rose-700' : 'text-amber-700'}`}>{chanceIncreasesOpenerContribution(todayChance) ? `🥲 ${state.journey?.members[todayChance.member]?.name} góp thêm` : `🎉 ${state.journey?.members[todayChance.member]?.name} được giảm`}</p>
-                      <p className={`mt-0.5 text-[18px] font-black tabular-nums ${chanceIncreasesOpenerContribution(todayChance) ? 'text-rose-700' : 'text-amber-700'}`}>{vnd(todayChance.amount)}</p>
-                      <div className="mt-1.5 grid grid-cols-2 divide-x divide-white/80 rounded-xl bg-white/70 py-1.5">
-                        {[todayChance.member, todayChance.partner].map((personId) => (
-                          <div key={personId} className="min-w-0 px-1">
-                            <p className="truncate text-[8px] font-extrabold text-slate-500">{state.journey?.members[personId]?.name}</p>
-                            <p className="truncate text-[10px] font-black tabular-nums text-[#1e1b4b]">{vnd(todayChance.resultingAmounts?.[personId] ?? state.contributions.find((c) => c.member === personId && c.date === today)?.amount ?? 0)}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {todayChance ? (
+                      <motion.div key={todayChance.id} initial={{ opacity: 0, scale: .94, rotateY: -12 }} animate={{ opacity: 1, scale: 1, rotateY: 0 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }} className={`relative my-3 flex min-h-[170px] flex-1 flex-col items-center justify-center overflow-hidden rounded-[24px] border p-3 text-center shadow-inner ${chanceIncreasesOpenerContribution(todayChance) ? 'border-rose-200 bg-gradient-to-br from-rose-50 via-white to-orange-50' : 'border-amber-200 bg-gradient-to-br from-amber-50 via-white to-yellow-50'}`}>
+                        <div aria-hidden className="absolute -right-8 -top-8 h-24 w-24 rounded-full border border-amber-200/70" />
+                        <span className="relative rounded-full bg-white/90 px-2.5 py-1 text-[8px] font-black uppercase tracking-[.14em] text-amber-700 shadow-sm">Đã lật hôm nay</span>
+                        <p className="relative mt-2 text-[10px] font-black uppercase tracking-wide text-slate-500">{todayChance.title}</p>
+                        <p className={`relative mt-1 text-xl font-black tabular-nums ${chanceIncreasesOpenerContribution(todayChance) ? 'text-rose-600' : 'text-amber-700'}`}>{vnd(todayChance.amount)}</p>
+                        <p className="relative mt-1 line-clamp-2 text-[9px] font-bold leading-snug text-slate-600">{todayChance.description}</p>
+                      </motion.div>
+                    ) : (
+                      <motion.div key="chance-face-down" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .92, rotateY: 12 }} className="relative my-3 flex min-h-[170px] flex-1 flex-col items-center justify-center overflow-hidden rounded-[24px] border border-amber-200/80 bg-[radial-gradient(circle_at_50%_35%,#fff_0%,#fff8e8_55%,#ffedcf_100%)] shadow-inner">
+                        <motion.div aria-hidden animate={{ rotate: 360 }} transition={{ duration: 22, repeat: Infinity, ease: 'linear' }} className="absolute h-28 w-28 rounded-full border border-dashed border-amber-300/70" />
+                        <motion.div aria-hidden animate={{ y: [0, -5, 0], scale: [1, 1.04, 1] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }} className="relative grid h-16 w-16 place-items-center rounded-[22px] border border-white bg-gradient-to-br from-amber-300 via-orange-300 to-rose-300 text-3xl font-black text-white shadow-[0_10px_24px_rgba(225,135,51,.25)]">?</motion.div>
+                        <p className="relative mt-3 text-[10px] font-black text-amber-800">Lá bài đang chờ lật</p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                   <div className="mt-auto pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-[9px] font-black text-slate-500"><span>Lượt trong tháng</span><span>{chanceCount}/5</span></div>
                     <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-amber-100"><div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, chanceCount / 5 * 100)}%` }} /></div>
                     {todayChance ? (
-                      <div className="rounded-xl bg-amber-100 px-2 py-2 text-center text-[10px] font-black text-amber-800">Đã mở · hiện kết quả ở trên</div>
+                      <div className="rounded-xl bg-amber-100 px-2 py-2 text-center text-[10px] font-black text-amber-800">Đã mở hôm nay</div>
                     ) : (
                     <button type="button" disabled={drawing || !canOpenChanceCard || chanceCount >= 5} onClick={handleDrawChance} className="btn btn-sm w-full !rounded-2xl !shadow-[0_7px_18px_rgba(225,135,51,.23)] transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
                         {drawing ? 'Đang mở…' : chanceCount >= 5 ? 'Hết lượt tháng' : !canOpenChanceCard ? 'Cần góp chờ 2/2' : 'Mở Cơ Hội'}
@@ -568,24 +563,34 @@ export default function ChancePage() {
                 </div>
 
                 <div className="relative flex flex-1 flex-col px-3.5 pb-3.5">
-                  <div className="-mx-1 mb-3 flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[.13em] text-violet-700"><span className="h-1.5 w-1.5 rounded-full bg-violet-400" />Chiến thuật cho hai bạn<span className="h-px flex-1 bg-gradient-to-r from-violet-200 to-transparent" /></div>
-                  <p className="text-[10px] font-bold leading-relaxed text-slate-600">Tích lũy thẻ chiến thuật để hỗ trợ khoản góp sau này.</p>
-                  <div className="mt-2.5 rounded-2xl bg-[#f7f4ff] px-2.5 py-2 text-center">
-                    <p className="text-[9px] font-black uppercase tracking-wide text-violet-600">Các loại thẻ</p>
-                    <p className="mt-0.5 text-[10px] font-extrabold leading-relaxed text-violet-900">Đòn bẩy · Hoán đổi · Đặc quyền</p>
-                  </div>
-                  {todayFortunes.map((card) => (
-                    <div key={card.id} className="mt-2 rounded-xl border border-violet-200 bg-white px-2.5 py-2 text-center shadow-sm">
-                      <p className="text-[9px] font-black uppercase tracking-wide text-violet-700">🎉 {state.journey?.members[card.member]?.name} đã mở</p>
-                      <p className="mt-0.5 text-sm font-black text-[#1e1b4b]">{card.icon} {card.name}</p>
-                      <p className="mt-0.5 text-[9px] font-bold text-slate-500">{card.description}</p>
-                    </div>
-                  ))}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {todayFortunes.length > 0 ? (
+                      <motion.div key={todayFortunes.map((card) => card.id).join('-')} initial={{ opacity: 0, scale: .94, rotateY: -12 }} animate={{ opacity: 1, scale: 1, rotateY: 0 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }} className="my-3 flex min-h-[170px] flex-1 flex-col gap-2 overflow-y-auto rounded-[24px] border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-sky-50 p-2.5 shadow-inner">
+                        {todayFortunes.map((card) => (
+                          <div key={card.id} className="relative flex min-h-[72px] flex-1 items-center gap-2.5 overflow-hidden rounded-[18px] border border-white bg-white/90 px-2.5 py-2 shadow-[0_5px_16px_rgba(108,91,220,.1)]">
+                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] bg-gradient-to-br from-sky-100 to-violet-100 text-2xl shadow-inner">{card.icon}</div>
+                            <div className="min-w-0 text-left">
+                              <p className="truncate text-[8px] font-black uppercase tracking-wide text-violet-600">{state.journey?.members[card.member]?.name} · Đã mở</p>
+                              <p className="mt-0.5 line-clamp-2 text-[10px] font-black leading-tight text-[#1e1b4b]">{card.name}</p>
+                              <p className="mt-0.5 line-clamp-1 text-[8px] font-bold text-slate-500">{card.description}</p>
+                            </div>
+                          </div>
+                        ))}
+                        {!myTodayFortune && <p className="mt-auto text-center text-[8px] font-black text-violet-600">Bạn vẫn còn lượt rút hôm nay</p>}
+                      </motion.div>
+                    ) : (
+                      <motion.div key="fortune-face-down" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .92, rotateY: 12 }} className="relative my-3 flex min-h-[170px] flex-1 flex-col items-center justify-center overflow-hidden rounded-[24px] border border-violet-200/80 bg-[radial-gradient(circle_at_50%_35%,#fff_0%,#f7f4ff_55%,#ebe7ff_100%)] shadow-inner">
+                        <motion.div aria-hidden animate={{ rotate: -360 }} transition={{ duration: 26, repeat: Infinity, ease: 'linear' }} className="absolute h-28 w-28 rounded-full border border-dashed border-violet-300/70" />
+                        <motion.div aria-hidden animate={{ y: [0, -5, 0], rotate: [0, 4, -4, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }} className="relative grid h-[68px] w-[54px] place-items-center rounded-[16px] border border-white bg-gradient-to-br from-sky-400 via-violet-400 to-fuchsia-400 text-2xl font-black text-white shadow-[0_10px_24px_rgba(108,91,220,.25)]">✦</motion.div>
+                        <p className="relative mt-3 text-[10px] font-black text-violet-800">Thẻ Khí Vận của bạn</p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                   <div className="mt-auto pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-[9px] font-black text-slate-500"><span>Lượt trong tháng</span><span>{fortuneCount}/5</span></div>
                     <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-400 transition-all" style={{ width: `${Math.min(100, fortuneCount / 5 * 100)}%` }} /></div>
                     {myTodayFortune ? (
-                      <div className="rounded-xl bg-violet-100 px-2 py-2 text-center text-[10px] font-black text-violet-800">Bạn đã mở · hiện kết quả ở trên</div>
+                      <div className="rounded-xl bg-violet-100 px-2 py-2 text-center text-[10px] font-black text-violet-800">Bạn đã mở thẻ hôm nay</div>
                     ) : (
                       <button type="button" disabled={drawing || fortuneCount >= 5} onClick={handleDrawFortune} className="btn btn-violet btn-sm w-full !rounded-2xl !shadow-[0_7px_18px_rgba(115,91,220,.23)] transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
                         {drawing ? 'Đang rút…' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Rút Khí Vận'}
