@@ -518,12 +518,7 @@ export function drawChance(
   const partnerId: MemberId = member === 'a' ? 'b' : 'a'
   const partnerName = j.members[partnerId]?.name ?? 'Người ấy'
 
-  const todayFortune = (s.fortuneCards ?? []).find((card) => card.date === today)
-  if (todayFortune) {
-    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay đã có người rút Thẻ Khí Vận rồi. Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng!')
-  }
-
-  // Rule: the couple may open only one card total (Chance or Fortune) each day.
+  // Chance is a shared once-per-day draw and can coexist with personal Fortune draws.
   const todayChance = (s.chanceEvents ?? []).find((e) => e.date === today)
   if (todayChance) {
     if (todayChance.member === member) {
@@ -531,7 +526,7 @@ export function drawChance(
     } else {
       throw new DomainError(
         'COUPLE_CHANCE_ALREADY_DRAWN_TODAY',
-        `Hôm nay ${partnerName} đã mở Thẻ Cơ Hội rồi! Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng.`,
+        `Hôm nay ${partnerName} đã mở Thẻ Cơ Hội rồi. Lượt Cơ Hội dùng chung cho cả hai.`,
       )
     }
   }
@@ -672,13 +667,9 @@ export function drawFortune(
   const s = clone(state)
   const j = requireJourney(s)
   const monthKey = today.slice(0, 7)
-  const todayChance = (s.chanceEvents ?? []).find((event) => event.date === today)
-  if (todayChance) {
-    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay đã có người mở Thẻ Cơ Hội rồi. Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng!')
-  }
-  const todayFortune = (s.fortuneCards ?? []).find((card) => card.date === today)
+  const todayFortune = (s.fortuneCards ?? []).find((card) => card.date === today && card.member === member)
   if (todayFortune) {
-    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay đã mở thẻ rồi. Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng!')
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã mở Thẻ Khí Vận rồi. Mỗi người có một lượt riêng mỗi ngày!')
   }
   const monthlyCount = (s.fortuneCards ?? []).filter((c) => c.member === member && c.date.startsWith(monthKey)).length
   if (monthlyCount >= 5) {

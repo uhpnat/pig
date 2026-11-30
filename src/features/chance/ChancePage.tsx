@@ -212,10 +212,10 @@ export default function ChancePage() {
 
   // Rule: Only 1 person in the couple can open Chance per day!
   const todayChance = (state.chanceEvents ?? []).find((e) => e.date === today)
-  const todayFortune = (state.fortuneCards ?? []).find((c) => c.date === today)
+  const myTodayFortune = (state.fortuneCards ?? []).find((c) => c.date === today && c.member === myMemberId)
+  const partnerTodayFortune = (state.fortuneCards ?? []).find((c) => c.date === today && c.member === partnerMemberId)
+  const todayFortunes = (state.fortuneCards ?? []).filter((c) => c.date === today)
   const iOpenedChanceToday = !!todayChance && todayChance.member === myMemberId
-  const anyCardOpenedToday = Boolean(todayChance || todayFortune)
-  const todayCardOpener = todayChance?.member ?? todayFortune?.member
   const canOpenChanceCard = areDailyContributionsAwaitingConfirmation(state, today)
   const canUseFortuneCard = canOpenChanceCard
   const selectedDailyContribution = state.contributions.find((item) => item.date === today && item.member === targetMember)
@@ -247,10 +247,6 @@ export default function ChancePage() {
 
   // Handle Draw Chance
   const handleDrawChance = async () => {
-    if (todayFortune) {
-      toast(`${state.journey?.members[todayFortune.member]?.name ?? 'Người ấy'} đã mở Thẻ Khí Vận hôm nay. Mỗi ngày chỉ mở được 1 thẻ!`)
-      return
-    }
     if (todayChance) {
       if (iOpenedChanceToday) {
         toast('Hôm nay bạn đã mở thẻ cơ hội rồi.')
@@ -266,21 +262,15 @@ export default function ChancePage() {
 
     setDrawing(true)
     setChanceOutcomeRevealed(false)
+    const shuffleStartedAt = performance.now()
     setRevealModal({ open: true, type: 'chance', flipped: false, loading: true })
     try {
       const res = await run(repo.drawChance(myMemberId))
       if (res) {
-        setRevealModal({
-          open: true,
-          type: 'chance',
-          chance: res.event,
-          flipped: false,
-          loading: false,
-        })
         setTimeout(() => {
-          setRevealModal((prev) => ({ ...prev, flipped: true }))
+          setRevealModal({ open: true, type: 'chance', chance: res.event, flipped: true, loading: false })
           toast('Vuốt lên thẻ để xem kết quả Cơ Hội!')
-        }, 90)
+        }, Math.max(0, 1450 - (performance.now() - shuffleStartedAt)))
       } else setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
     } catch {
       setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
@@ -291,10 +281,8 @@ export default function ChancePage() {
 
   // Handle Draw Fortune
   const handleDrawFortune = async () => {
-    if (anyCardOpenedToday) {
-      const openerName = todayCardOpener ? state.journey?.members[todayCardOpener]?.name : null
-      const cardName = todayChance ? 'Cơ Hội' : 'Khí Vận'
-      toast(`${openerName ?? 'Hai bạn'} đã mở thẻ ${cardName} hôm nay. Mỗi ngày chỉ mở được 1 thẻ!`)
+    if (myTodayFortune) {
+      toast('Bạn đã mở Thẻ Khí Vận hôm nay. Mỗi người có một lượt riêng mỗi ngày!')
       return
     }
     if (fortuneCount >= 5) {
@@ -303,22 +291,16 @@ export default function ChancePage() {
     }
 
     setDrawing(true)
+    const shuffleStartedAt = performance.now()
     setRevealModal({ open: true, type: 'fortune', flipped: false, loading: true })
     try {
       const res = await run(repo.drawFortune(myMemberId))
       if (res) {
-        setRevealModal({
-          open: true,
-          type: 'fortune',
-          fortune: res.card,
-          flipped: false,
-          loading: false,
-        })
         setTimeout(() => {
-          setRevealModal((prev) => ({ ...prev, flipped: true }))
+          setRevealModal({ open: true, type: 'fortune', fortune: res.card, flipped: true, loading: false })
           celebrate()
           toast(`Đã lưu ${res.card.name} vào túi đồ.`)
-        }, 90)
+        }, Math.max(0, 1450 - (performance.now() - shuffleStartedAt)))
       } else setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
     } catch {
       setRevealModal((prev) => ({ ...prev, open: false, loading: false }))
@@ -405,7 +387,7 @@ export default function ChancePage() {
             <div className="shrink-0 rounded-2xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-center">
               <p className="text-[9px] font-black uppercase tracking-wide text-indigo-500">Hôm nay</p>
               <p className="mt-0.5 text-[11px] font-black text-indigo-900">
-                {anyCardOpenedToday ? 'Đã mở 1/1' : canOpenChanceCard ? 'Có thể mở' : 'Cần góp chờ 2/2'}
+                {todayChance ? 'Cơ Hội đã mở' : canOpenChanceCard ? 'Cơ Hội sẵn sàng' : 'Cần góp chờ 2/2'}
               </p>
             </div>
           </div>
@@ -438,12 +420,12 @@ export default function ChancePage() {
             <div className="rounded-2xl border border-amber-200/80 bg-amber-50 p-2.5">
               <div className="flex items-center justify-between text-[11px] font-black text-amber-900"><span>Cơ Hội</span><span>{chanceCount}/5</span></div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-amber-100"><div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${(chanceCount / 5) * 100}%` }} /></div>
-              <p className="mt-1 text-[10px] font-bold text-amber-700">{todayChance ? `Cơ Hội hôm nay: ${vnd(todayChance.amount)}` : todayFortune ? `${state.journey?.members[todayFortune.member]?.name} đã chọn Khí Vận` : 'Chọn 1 trong 2 thẻ mỗi ngày'}</p>
+              <p className="mt-1 text-[10px] font-bold text-amber-700">{todayChance ? `Cơ Hội hôm nay: ${vnd(todayChance.amount)}` : 'Một lượt chung mỗi ngày'}</p>
             </div>
             <div className="rounded-2xl border border-violet-200/80 bg-violet-50 p-2.5">
               <div className="flex items-center justify-between text-[11px] font-black text-violet-900"><span>Khí Vận</span><span>{fortuneCount}/5</span></div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-400 transition-all" style={{ width: `${(fortuneCount / 5) * 100}%` }} /></div>
-              <p className="mt-1 text-[10px] font-bold text-violet-700">{todayFortune ? (todayFortune.member === myMemberId ? 'Bạn đã rút hôm nay' : `${partnerMember?.name} đã rút hôm nay`) : todayChance ? 'Đã dùng lượt mở thẻ hôm nay' : 'Chọn 1 trong 2 thẻ mỗi ngày'}</p>
+              <p className="mt-1 text-[10px] font-bold text-violet-700">{myTodayFortune ? 'Bạn đã rút hôm nay' : partnerTodayFortune ? `${partnerMember?.name} đã rút · lượt bạn còn` : 'Một lượt riêng mỗi người/ngày'}</p>
             </div>
           </div>
         </section>
@@ -498,11 +480,11 @@ export default function ChancePage() {
                 <Avatar value={myMember?.avatar || 'girl'} size={24} className="ring-2 ring-white" />
                 <Avatar value={partnerMember?.avatar || 'boy'} size={24} className="ring-2 ring-white" />
               </div>
-              <span className="ml-2 text-[9px] font-black text-violet-700">{anyCardOpenedToday ? 'Đã mở hôm nay' : '1 lượt chung'}</span>
+              <span className="ml-2 text-[9px] font-black text-violet-700">{todayChance ? 'Cơ Hội đã mở' : '1 lượt chung'}</span>
             </div>
           </div>
 
-          {!canOpenChanceCard && !anyCardOpenedToday && (
+          {!canOpenChanceCard && !todayChance && (
             <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-extrabold leading-relaxed text-amber-900">
               <Lock size={15} className="mt-0.5 shrink-0" />
               <span>Cơ Hội sẽ mở khi có kết quả hôm nay và khoản góp của mỗi người vẫn đang chờ xác nhận 2/2.</span>
@@ -511,18 +493,19 @@ export default function ChancePage() {
 
           <div className="grid grid-cols-2 items-stretch gap-3">
             <FadeInItem delay={0.08} y={12} className="h-full">
-              <section className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#fffaf0] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.15)]">
-                <div className="relative overflow-hidden bg-gradient-to-r from-[#fff0c8] via-[#fff7e7] to-white px-3.5 py-3">
-                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full bg-white/50" />
+              <motion.section whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#fffaf0] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.18)]">
+                <div className="relative overflow-hidden bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 px-3.5 py-3 text-white">
+                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full border border-white/30 bg-white/10" />
+                  <div aria-hidden className="absolute -bottom-7 right-14 h-14 w-14 rounded-full border border-white/25" />
                   <div className="relative flex items-center gap-2.5">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white bg-white/85 text-amber-600 shadow-sm"><Sparkles size={20} /></div>
+                    <motion.div animate={{ y: [0, -3, 0], rotate: [0, 3, -2, 0] }} transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/60 bg-white/20 text-white shadow-sm backdrop-blur-sm"><Sparkles size={20} /></motion.div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-amber-700">Thẻ chung</span>
-                        <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[8px] font-black text-amber-700">{chanceCount}/5</span>
+                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-white/90">Thẻ chung</span>
+                        <span className="rounded-full border border-white/40 bg-white/20 px-1.5 py-0.5 text-[8px] font-black text-white">{chanceCount}/5</span>
                       </div>
-                      <h3 className="mt-0.5 text-[15px] font-black leading-tight text-[#1e1b4b]">Cơ Hội</h3>
-                      <p className="text-[9px] font-bold text-slate-500">Đổi khoản góp hôm nay</p>
+                      <h3 className="mt-0.5 text-[16px] font-black leading-tight text-white">Cơ Hội</h3>
+                      <p className="text-[9px] font-extrabold text-white/85">Đổi khoản góp hôm nay</p>
                     </div>
                   </div>
                 </div>
@@ -555,8 +538,6 @@ export default function ChancePage() {
                     <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-amber-100"><div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, chanceCount / 5 * 100)}%` }} /></div>
                     {todayChance ? (
                       <div className="rounded-xl bg-amber-100 px-2 py-2 text-center text-[10px] font-black text-amber-800">Đã mở · hiện kết quả ở trên</div>
-                    ) : todayFortune ? (
-                      <div className="rounded-xl bg-slate-100 px-2 py-2 text-center text-[10px] font-black text-slate-600">Hôm nay đã mở Thẻ Khí Vận</div>
                     ) : (
                       <button type="button" disabled={drawing || !canOpenChanceCard || chanceCount >= 5} onClick={handleDrawChance} className="btn btn-sm w-full disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
                         {drawing ? 'Đang mở…' : chanceCount >= 5 ? 'Hết lượt tháng' : !canOpenChanceCard ? 'Cần góp chờ 2/2' : 'Mở Cơ Hội'}
@@ -564,22 +545,23 @@ export default function ChancePage() {
                     )}
                   </div>
                 </div>
-              </section>
+              </motion.section>
             </FadeInItem>
 
             <FadeInItem delay={0.13} y={12} className="h-full">
-              <section className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#f7f3ff] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.15)]">
-                <div className="relative overflow-hidden bg-gradient-to-r from-[#eee7ff] via-[#f7f4ff] to-white px-3.5 py-3">
-                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full bg-white/60" />
+              <motion.section whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#f7f3ff] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.18)]">
+                <div className="relative overflow-hidden bg-gradient-to-br from-sky-500 via-violet-500 to-fuchsia-500 px-3.5 py-3 text-white">
+                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full border border-white/30 bg-white/10" />
+                  <div aria-hidden className="absolute -bottom-7 right-14 h-14 w-14 rounded-full border border-white/25" />
                   <div className="relative flex items-center gap-2.5">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white bg-white/85 text-violet-600 shadow-sm"><Package size={20} /></div>
+                    <motion.div animate={{ y: [0, -3, 0], rotate: [0, -3, 2, 0] }} transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/60 bg-white/20 text-white shadow-sm backdrop-blur-sm"><Package size={20} /></motion.div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-violet-700">Thẻ cá nhân</span>
-                        <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[8px] font-black text-violet-700">{fortuneCount}/5</span>
+                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-white/90">Thẻ cá nhân</span>
+                        <span className="rounded-full border border-white/40 bg-white/20 px-1.5 py-0.5 text-[8px] font-black text-white">{fortuneCount}/5</span>
                       </div>
-                      <h3 className="mt-0.5 text-[15px] font-black leading-tight text-[#1e1b4b]">Khí Vận</h3>
-                      <p className="text-[9px] font-bold text-slate-500">Rút thẻ, dùng lúc phù hợp</p>
+                      <h3 className="mt-0.5 text-[16px] font-black leading-tight text-white">Khí Vận</h3>
+                      <p className="text-[9px] font-extrabold text-white/85">Rút thẻ, dùng lúc phù hợp</p>
                     </div>
                   </div>
                 </div>
@@ -591,20 +573,18 @@ export default function ChancePage() {
                     <p className="text-[9px] font-black uppercase tracking-wide text-violet-600">Các loại thẻ</p>
                     <p className="mt-0.5 text-[10px] font-extrabold leading-relaxed text-violet-900">Đòn bẩy · Hoán đổi · Đặc quyền</p>
                   </div>
-                  {todayFortune && (
-                    <div className="mt-2 rounded-xl border border-violet-200 bg-white px-2.5 py-2 text-center shadow-sm">
-                      <p className="text-[9px] font-black uppercase tracking-wide text-violet-700">🎉 {state.journey?.members[todayFortune.member]?.name} đã mở</p>
-                      <p className="mt-0.5 text-sm font-black text-[#1e1b4b]">{todayFortune.icon} {todayFortune.name}</p>
-                      <p className="mt-0.5 text-[9px] font-bold text-slate-500">{todayFortune.description}</p>
+                  {todayFortunes.map((card) => (
+                    <div key={card.id} className="mt-2 rounded-xl border border-violet-200 bg-white px-2.5 py-2 text-center shadow-sm">
+                      <p className="text-[9px] font-black uppercase tracking-wide text-violet-700">🎉 {state.journey?.members[card.member]?.name} đã mở</p>
+                      <p className="mt-0.5 text-sm font-black text-[#1e1b4b]">{card.icon} {card.name}</p>
+                      <p className="mt-0.5 text-[9px] font-bold text-slate-500">{card.description}</p>
                     </div>
-                  )}
+                  ))}
                   <div className="mt-auto pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-[9px] font-black text-slate-500"><span>Lượt trong tháng</span><span>{fortuneCount}/5</span></div>
                     <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-400 transition-all" style={{ width: `${Math.min(100, fortuneCount / 5 * 100)}%` }} /></div>
-                    {todayFortune ? (
-                      <div className="rounded-xl bg-violet-100 px-2 py-2 text-center text-[10px] font-black text-violet-800">Đã mở · hiện kết quả ở trên</div>
-                    ) : todayChance ? (
-                      <div className="rounded-xl bg-slate-100 px-2 py-2 text-center text-[10px] font-black text-slate-600">Hôm nay đã mở Thẻ Cơ Hội</div>
+                    {myTodayFortune ? (
+                      <div className="rounded-xl bg-violet-100 px-2 py-2 text-center text-[10px] font-black text-violet-800">Bạn đã mở · hiện kết quả ở trên</div>
                     ) : (
                       <button type="button" disabled={drawing || fortuneCount >= 5} onClick={handleDrawFortune} className="btn btn-violet btn-sm w-full disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none">
                         {drawing ? 'Đang rút…' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Rút Khí Vận'}
@@ -612,13 +592,13 @@ export default function ChancePage() {
                     )}
                   </div>
                 </div>
-              </section>
+              </motion.section>
             </FadeInItem>
           </div>
 
           <div className="rounded-[24px] border-2 border-white bg-white/90 p-3.5 text-[11px] font-bold leading-relaxed text-slate-600 shadow-[0_8px_20px_rgba(143,124,240,.1)]">
             <p className="font-black text-[#1e1b4b]">Điều kiện sử dụng</p>
-            <p className="mt-1">Mỗi ngày chỉ mở một thẻ chung. Cơ Hội và thẻ Khí Vận trong túi chỉ dùng khi khoản góp của cả hai đang chờ xác nhận 2/2.</p>
+            <p className="mt-1">Cơ Hội cần cả hai khoản góp chờ xác nhận 2/2 và có một lượt chung mỗi ngày. Mỗi người tự rút một Khí Vận mỗi ngày; muốn kích hoạt thẻ đã cất thì cả hai khoản góp cũng cần chờ xác nhận 2/2.</p>
           </div>
         </div>
       )}
@@ -829,9 +809,10 @@ export default function ChancePage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#1e1b4b]/45 p-4 backdrop-blur-md"
+            style={{ backgroundImage: 'radial-gradient(circle at 50% 42%, rgba(139,92,246,.4), transparent 48%), radial-gradient(circle at 12% 88%, rgba(244,114,182,.18), transparent 36%)' }}
           >
             <div className="relative w-full max-w-[350px]">
-              <div className="absolute -inset-2 rounded-[34px] bg-violet-200/60 blur-xl" />
+              <motion.div aria-hidden animate={{ scale: [0.96, 1.06, 0.96], opacity: [0.35, 0.7, 0.35] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }} className={`absolute -inset-5 rounded-[38px] bg-gradient-to-r blur-2xl ${revealModal.type === 'chance' ? 'from-amber-300/80 via-orange-300/60 to-pink-300/70' : 'from-sky-300/70 via-violet-300/80 to-fuchsia-300/70'}`} />
               <div
                 className="relative h-[455px] w-full"
               >
@@ -852,14 +833,25 @@ export default function ChancePage() {
                     <span>Piggy Duo</span><span>{revealModal.type === 'chance' ? 'Cơ Hội' : 'Khí Vận'}</span>
                   </div>
                   <div className="relative z-10 my-auto flex flex-col items-center">
-                    <motion.div
-                      animate={revealModal.loading ? { rotate: [0, 8, -8, 0], scale: [1, 1.06, 1] } : { rotate: 0, scale: [1, 1.08, 1] }}
-                      transition={revealModal.loading ? { duration: 1.25, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.5 }}
-                      className="grid h-28 w-28 place-items-center rounded-[30px] border border-white bg-white/80 text-violet-600 shadow-[0_8px_20px_rgba(143,124,240,.16)]"
-                    >
-                      <Sparkles size={52} strokeWidth={1.8} className="drop-shadow-lg" />
-                    </motion.div>
-                    <h3 className="mt-7 text-2xl font-black tracking-wide">{revealModal.loading ? 'Đang xào thẻ…' : 'Lật mở!'}</h3>
+                    <div className="relative h-[156px] w-[156px]">
+                      {[0, 1, 2].map((index) => (
+                        <motion.div
+                          key={index}
+                          animate={revealModal.loading
+                            ? { x: [index * 7 - 7, 18 - index * 7, index * 7 - 7], y: [index * 3, -7 - index * 2, index * 3], rotate: [index * 8 - 8, 13 - index * 13, index * 8 - 8], scale: [1, 1.03, 1] }
+                            : { x: 0, y: -index * 4, rotate: 0, scale: 1 }}
+                          transition={{ duration: revealModal.loading ? 0.62 + index * 0.08 : 0.3, repeat: revealModal.loading ? Infinity : 0, ease: 'easeInOut', delay: index * 0.035 }}
+                          className={`absolute left-[24px] top-[8px] flex h-[132px] w-[108px] flex-col items-center justify-between overflow-hidden rounded-[20px] border-2 border-white p-2.5 text-white shadow-[0_10px_24px_rgba(49,46,129,.24)] ${revealModal.type === 'chance' ? 'bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500' : 'bg-gradient-to-br from-sky-500 via-violet-500 to-fuchsia-500'}`}
+                          style={{ zIndex: index + 1 }}
+                        >
+                          <div className="absolute inset-1.5 rounded-[15px] border border-white/50" />
+                          <span className="relative text-[7px] font-black uppercase tracking-[.15em]">Piggy Duo</span>
+                          <Sparkles size={34} strokeWidth={1.7} className="relative drop-shadow-md" />
+                          <span className="relative text-[8px] font-black uppercase tracking-wider">{revealModal.type === 'chance' ? 'Cơ Hội' : 'Khí Vận'}</span>
+                        </motion.div>
+                      ))}
+                    </div>
+                    <h3 className="mt-3 text-2xl font-black tracking-wide">{revealModal.loading ? 'Đang xào thẻ…' : 'Lật mở!'}</h3>
                     <p className="mt-2 text-center text-xs font-bold text-slate-500">{revealModal.loading ? 'Vận may đang tìm đúng chủ nhân' : 'Kết quả đã sẵn sàng'}</p>
                     <div className="mt-5 flex gap-1.5">
                       {[0, 1, 2].map((i) => <motion.span key={i} animate={revealModal.loading ? { y: [0, -6, 0], opacity: [.45, 1, .45] } : { opacity: 1 }} transition={{ duration: .8, delay: i * .14, repeat: revealModal.loading ? Infinity : 0 }} className="h-1.5 w-1.5 rounded-full bg-violet-400" />)}
