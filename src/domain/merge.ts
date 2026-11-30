@@ -125,26 +125,29 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
     if (!prev) {
       contribMap.set(key, c)
     } else {
+      const resetAt = [prev.confirmationResetAt, c.confirmationResetAt].filter(Boolean).sort().at(-1) ?? undefined
+      const sameEpoch = (item: Contribution) => !resetAt || item.confirmationResetAt === resetAt
       const unionConfirmedBy = Array.from(
         new Set([
-          ...(prev.confirmedBy ?? (prev.status === 'confirmed' ? (['a', 'b'] as const) : [])),
-          ...(c.confirmedBy ?? (c.status === 'confirmed' ? (['a', 'b'] as const) : [])),
+          ...(sameEpoch(prev) ? (prev.confirmedBy ?? (prev.status === 'confirmed' ? (['a', 'b'] as const) : [])) : []),
+          ...(sameEpoch(c) ? (c.confirmedBy ?? (c.status === 'confirmed' ? (['a', 'b'] as const) : [])) : []),
         ]),
       )
       const bothConfirmed = unionConfirmedBy.includes('a') && unionConfirmedBy.includes('b')
-      let winnerStatus = rank[c.status] >= rank[prev.status] ? c.status : prev.status
+      let winnerStatus = resetAt
+        ? (sameEpoch(c) ? c.status : prev.status)
+        : rank[c.status] >= rank[prev.status] ? c.status : prev.status
       if (winnerStatus !== 'voided' && bothConfirmed) {
         winnerStatus = 'confirmed'
       }
+      const confirmedAt = sameEpoch(c) ? c.confirmedAt : sameEpoch(prev) ? prev.confirmedAt : null
       contribMap.set(key, {
         ...prev,
         ...c,
         status: winnerStatus,
         confirmedBy: unionConfirmedBy,
-        confirmedAt:
-          c.confirmedAt ||
-          prev.confirmedAt ||
-          (winnerStatus === 'confirmed' ? new Date().toISOString() : null),
+        confirmationResetAt: resetAt,
+        confirmedAt: confirmedAt || (winnerStatus === 'confirmed' ? new Date().toISOString() : null),
         notes: c.notes || prev.notes,
       })
     }

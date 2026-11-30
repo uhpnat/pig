@@ -487,7 +487,6 @@ export function areDailyContributionsAwaitingConfirmation(state: AppState, today
   const reveal = state.reveals.find((item) => item.date === today)
   if (!reveal) return false
   return (['a', 'b'] as MemberId[]).every((member) => {
-    if (reveal.amounts[member] <= 0) return false
     const contribution = state.contributions.find((item) => item.revealId === reveal.id && item.member === member)
     return contribution?.status === 'pending'
   })
@@ -531,9 +530,29 @@ export function drawChance(
     throw new DomainError('CHANCE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Cơ Hội của tháng này rồi!')
   }
 
-  // Random positive amount from 20,000 to 100,000 unrounded (step of 100đ). Opener ALWAYS positive!
+  const reveal = s.reveals.find((item) => item.date === today)!
+  const openerContribution = s.contributions.find((item) => item.revealId === reveal.id && item.member === member)!
+  const partnerContribution = s.contributions.find((item) => item.revealId === reveal.id && item.member === partnerId)!
+
+  // The event redistributes today's still-pending randomized deposits without
+  // changing the couple's combined amount. The transfer cannot exceed the
+  // partner's amount, so a contribution can never become negative.
   const rawAbs = Math.floor(20000 + Math.random() * 80000)
-  const amount = Math.round(rawAbs / 100) * 100
+  const requestedAmount = Math.round(rawAbs / 100) * 100
+  const amount = Math.min(requestedAmount, partnerContribution.amount)
+  reveal.amounts[member] += amount
+  reveal.amounts[partnerId] -= amount
+  openerContribution.amount += amount
+  partnerContribution.amount -= amount
+
+  // The amount changed, so any earlier 1/2 approval must be repeated against
+  // the updated daily amounts.
+  for (const contribution of [openerContribution, partnerContribution]) {
+    contribution.confirmedBy = []
+    contribution.confirmedAt = null
+    contribution.status = 'pending'
+    contribution.confirmationResetAt = now
+  }
 
   const scenario = CHANCE_POSITIVE_SCENARIOS[Math.floor(Math.random() * CHANCE_POSITIVE_SCENARIOS.length)]
 
@@ -556,7 +575,7 @@ export function drawChance(
     at: now,
     type: 'system',
     title: `🎲 ${memberName} mở Thẻ Cơ Hội: +${vnd(amount)}`,
-    description: `${scenario.title} · Đối xứng -${vnd(amount)} cho ${partnerName}`,
+    description: `${scenario.title} · Số góp hôm nay được điều chỉnh: +${vnd(amount)} cho ${memberName}, -${vnd(amount)} cho ${partnerName}. Cả hai cần xác nhận lại 2/2.`,
     status: 'done',
   })
 
@@ -564,9 +583,10 @@ export function drawChance(
     s,
     'milestone',
     `${memberName} mở thẻ cơ hội`,
-    `+${vnd(amount)} (${partnerName}: -${vnd(amount)})`,
+    `Số góp hôm nay: +${vnd(amount)} cho ${memberName}, -${vnd(amount)} cho ${partnerName}. Hai khoản cần xác nhận lại 2/2.`,
     now,
     member,
+    'all',
   )
 
   return { nextState: s, event }

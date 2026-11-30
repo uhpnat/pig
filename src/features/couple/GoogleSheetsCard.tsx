@@ -102,12 +102,23 @@ function mergeAppState(existing, incoming, tblMsgs) {
     var key = c.revealId ? ('rev:' + c.date + ':' + c.member) : ('id:' + c.id);
     var prev = cMap[key];
     if (!prev) { cMap[key] = c; } else {
+      var resetAt = [prev.confirmationResetAt, c.confirmationResetAt].filter(Boolean).sort().slice(-1)[0] || null;
+      var prevSameEpoch = !resetAt || prev.confirmationResetAt === resetAt;
+      var cSameEpoch = !resetAt || c.confirmationResetAt === resetAt;
       var byMap = {};
-      (prev.confirmedBy || []).concat(c.confirmedBy || []).forEach(function(m) { if (m) byMap[m] = true; });
+      (prevSameEpoch ? (prev.confirmedBy || (prev.status === 'confirmed' ? ['a', 'b'] : [])) : [])
+        .concat(cSameEpoch ? (c.confirmedBy || (c.status === 'confirmed' ? ['a', 'b'] : [])) : [])
+        .forEach(function(m) { if (m) byMap[m] = true; });
       var unionBy = Object.keys(byMap);
       var st = (rank[c.status] || 0) >= (rank[prev.status] || 0) ? c.status : prev.status;
+      if (resetAt) st = cSameEpoch ? c.status : prev.status;
       if (st !== 'voided' && byMap.a && byMap.b) st = 'confirmed';
-      cMap[key] = Object.assign({}, prev, c, { status: st, confirmedBy: unionBy });
+      cMap[key] = Object.assign({}, prev, c, {
+        status: st,
+        confirmedBy: unionBy,
+        confirmationResetAt: resetAt,
+        confirmedAt: (cSameEpoch ? c.confirmedAt : (prevSameEpoch ? prev.confirmedAt : null)) || (st === 'confirmed' ? new Date().toISOString() : null)
+      });
     }
   });
   out.contributions = Object.keys(cMap).map(function(k) { return cMap[k]; });

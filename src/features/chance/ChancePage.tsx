@@ -331,10 +331,10 @@ export default function ChancePage() {
                 </div>
 
                 <div className="flex flex-1 flex-col p-3">
-                  <p className="text-[10px] font-bold leading-relaxed text-slate-600">Người mở được cộng, người ấy bị trừ đúng số đó.</p>
+                  <p className="text-[10px] font-bold leading-relaxed text-slate-600">Điều chỉnh trực tiếp hai khoản random hôm nay: cộng cho người mở, trừ người ấy.</p>
                   <div className="mt-2.5 rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 to-orange-100/70 p-2 text-center">
-                    <p className="text-[8px] font-black uppercase tracking-wide text-amber-700">Biến động</p>
-                    <p className="mt-0.5 text-[13px] font-black tabular-nums text-orange-700">±20.000–100.000đ</p>
+                    <p className="text-[8px] font-black uppercase tracking-wide text-amber-700">Chuyển trong khoản góp hôm nay</p>
+                    <p className="mt-0.5 text-[13px] font-black tabular-nums text-orange-700">± tối đa 100.000đ</p>
                   </div>
                   {todayChance && (
                     <p className="mt-2 rounded-xl bg-white px-2 py-1.5 text-[9px] font-extrabold leading-relaxed text-slate-600 shadow-sm">

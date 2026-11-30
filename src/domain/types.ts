@@ -95,6 +95,8 @@ export interface Contribution {
   confirmedAt: string | null
   /** Both 'a' and 'b' must confirm a contribution before status becomes 'confirmed'. */
   confirmedBy?: MemberId[]
+    /** New confirmation epoch after a pending amount changes (e.g. Chance card). */
+    confirmationResetAt?: string
 }
 
 export type ActivityType = 'reveal' | 'contribution' | 'confirmation' | 'milestone' | 'challenge' | 'settings' | 'system'

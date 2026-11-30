@@ -1,6 +1,6 @@
 import { Button, Modal } from '@/components/ui'
 import { vnd } from '@/domain/format'
-import type { Contribution, Member, MemberId, Reveal } from '@/domain/types'
+import type { Member, MemberId, Reveal } from '@/domain/types'
 
 interface SecondUserDepositModalProps {
   open: boolean
@@ -11,11 +11,6 @@ interface SecondUserDepositModalProps {
   partnerMemberId: MemberId
   myMember: Member | null
   partnerMember: Member | null
-  myDailyC: Contribution | undefined
-  partnerDailyC: Contribution | undefined
-  myDailyBy: MemberId[]
-  partnerDailyBy: MemberId[]
-  onConfirm: (c: Contribution) => void
 }
 
 export function SecondUserDepositModal({
@@ -27,11 +22,6 @@ export function SecondUserDepositModal({
   partnerMemberId,
   myMember,
   partnerMember,
-  myDailyC,
-  partnerDailyC,
-  myDailyBy,
-  partnerDailyBy,
-  onConfirm,
 }: SecondUserDepositModalProps) {
   return (
     <Modal open={open} onClose={onClose} title="🔔 Thông báo số tiền phải nạp hôm nay">
@@ -56,20 +46,10 @@ export function SecondUserDepositModal({
             🔒 Quy tắc quỹ chung: Khi nạp tiền phải được <b>cả 2 người xác nhận chéo của nhau (2/2)</b> mới được tính là đã duyệt vào heo đất!
           </p>
 
+          <p className="mt-3 rounded-xl bg-slate-50 p-2.5 text-[11px] font-bold text-slate-600">
+            Để báo nạp và xác nhận chéo 2/2, hãy dùng thẻ xác nhận trên trang chủ.
+          </p>
           <div className="mt-3.5 space-y-2">
-            {myDailyC && myDailyC.status !== 'confirmed' && !myDailyBy.includes(myMemberId) && (
-              <Button variant="violet" onClick={() => onConfirm(myDailyC)}>
-                💸 Tôi đã nạp {vnd(reveal.amounts[myMemberId])} (Báo cho {partnerMember?.name} duyệt)
-              </Button>
-            )}
-            {partnerDailyC &&
-              partnerDailyC.status !== 'confirmed' &&
-              partnerDailyBy.includes(partnerMemberId) &&
-              !partnerDailyBy.includes(myMemberId) && (
-                <Button variant="pink" onClick={() => onConfirm(partnerDailyC)}>
-                  ✅ Duyệt xác nhận {partnerMember?.name} đã nạp {vnd(reveal.amounts[partnerMemberId])} (2/2)
-                </Button>
-              )}
             <Button variant="ghost" size="sm" onClick={onClose}>
               Đã hiểu, đóng thông báo
             </Button>

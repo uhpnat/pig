@@ -137,19 +137,26 @@ function mergeAppState(existing, incoming, tableMessages) {
       notes: raw.notes || '',
       createdAt: raw.createdAt,
       confirmedAt: raw.confirmedAt || null,
-      confirmedBy: raw.confirmedBy || (raw.status === 'confirmed' ? ['a', 'b'] : [])
+      confirmedBy: raw.confirmedBy || (raw.status === 'confirmed' ? ['a', 'b'] : []),
+      confirmationResetAt: raw.confirmationResetAt
     } : raw;
     var key = c.revealId ? ('rev:' + c.date + ':' + c.member) : ('id:' + c.id);
     var prev = cMap[key];
     if (!prev) {
       cMap[key] = c;
     } else {
+      var resetAt = [prev.confirmationResetAt, c.confirmationResetAt].filter(Boolean).sort().slice(-1)[0] || null;
+      var prevSameEpoch = !resetAt || prev.confirmationResetAt === resetAt;
+      var cSameEpoch = !resetAt || c.confirmationResetAt === resetAt;
       var byMap = {};
-      (prev.confirmedBy || []).concat(c.confirmedBy || []).forEach(function(m) { if (m) byMap[m] = true; });
+      (prevSameEpoch ? (prev.confirmedBy || (prev.status === 'confirmed' ? ['a', 'b'] : [])) : [])
+        .concat(cSameEpoch ? (c.confirmedBy || (c.status === 'confirmed' ? ['a', 'b'] : [])) : [])
+        .forEach(function(m) { if (m) byMap[m] = true; });
       var unionBy = Object.keys(byMap);
       var bothDone = byMap.a && byMap.b;
-      var st = (rank[c.status] || 0) >= (rank[prev.status] || 0) ? c.status : prev.status;
+      var st = resetAt ? (cSameEpoch ? c.status : prev.status) : ((rank[c.status] || 0) >= (rank[prev.status] || 0) ? c.status : prev.status);
       if (st !== 'voided' && bothDone) st = 'confirmed';
+      var confirmedAt = cSameEpoch ? c.confirmedAt : (prevSameEpoch ? prev.confirmedAt : null);
       cMap[key] = {
         id: c.id,
         member: c.member,
@@ -159,8 +166,9 @@ function mergeAppState(existing, incoming, tableMessages) {
         status: st,
         notes: c.notes || prev.notes || '',
         createdAt: prev.createdAt || c.createdAt,
-        confirmedAt: c.confirmedAt || prev.confirmedAt || (st === 'confirmed' ? new Date().toISOString() : null),
-        confirmedBy: unionBy
+        confirmedAt: confirmedAt || (st === 'confirmed' ? new Date().toISOString() : null),
+        confirmedBy: unionBy,
+        confirmationResetAt: resetAt
       };
     }
   });

@@ -128,8 +128,10 @@ export default function HomePage() {
   )
   const baseMonthA = monthContribs.filter((c) => c.member === 'a').reduce((sum, c) => sum + c.amount, 0)
   const baseMonthB = monthContribs.filter((c) => c.member === 'b').reduce((sum, c) => sum + c.amount, 0)
-  const monthA = Math.max(0, baseMonthA + adj.a.total)
-  const monthB = Math.max(0, baseMonthB + adj.b.total)
+  // Chance is already transferred into that day's pending/confirmed contribution amounts.
+  // Only fortune bonuses are external to contributions and should be added here.
+  const monthA = Math.max(0, baseMonthA + adj.a.fortuneBonus)
+  const monthB = Math.max(0, baseMonthB + adj.b.fortuneBonus)
   const monthSaved = monthA + monthB
   const monthShareA = monthSaved > 0 ? (monthA / monthSaved) * 100 : 0
   const monthShareB = monthSaved > 0 ? (monthB / monthSaved) * 100 : 0
@@ -169,8 +171,8 @@ export default function HomePage() {
   const activePctFemale = isBMale ? activeShareA : activeShareB
   const activeMoneyMale = isBMale ? activeAmountB : activeAmountA
   const activeMoneyFemale = isBMale ? activeAmountA : activeAmountB
-  const adjMale = isBMale ? adj.b.total : adj.a.total
-  const adjFemale = isBMale ? adj.a.total : adj.b.total
+  const adjMale = isBMale ? adj.b.fortuneBonus : adj.a.fortuneBonus
+  const adjFemale = isBMale ? adj.a.fortuneBonus : adj.b.fortuneBonus
 
   const isMyMale = myMember?.gender === 'male'
 
@@ -448,11 +450,6 @@ export default function HomePage() {
         partnerMemberId={partnerMemberId}
         myMember={myMember}
         partnerMember={partnerMember}
-        myDailyC={myDailyC}
-        partnerDailyC={partnerDailyC}
-        myDailyBy={myDailyBy}
-        partnerDailyBy={partnerDailyBy}
-        onConfirm={handleConfirmContrib}
       />
     </div>
   )
