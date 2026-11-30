@@ -62,9 +62,22 @@ function mergeAppState(existing, incoming, tblMsgs) {
   var resetAt = String(existing.dataResetAt || '') >= String(incoming.dataResetAt || '') ? String(existing.dataResetAt || '') : String(incoming.dataResetAt || '');
   function withoutPreResetData(source) {
     var copy = JSON.parse(JSON.stringify(source));
-    if (String(copy.dataResetAt || '') < resetAt) {
-      ['reveals','contributions','activity','notifications','customChallenges','milestonesReached','messages','chanceEvents','fortuneCards'].forEach(function(k) { copy[k] = []; });
-      copy.challengeStatus = {}; copy.completedAt = {};
+    if (resetAt) {
+      function keepAfter(list, field) { return (list || []).filter(function(item) { return String(item[field] || '') >= resetAt; }); }
+      copy.reveals = keepAfter(copy.reveals, 'createdAt');
+      copy.contributions = keepAfter(copy.contributions, 'createdAt');
+      copy.activity = keepAfter(copy.activity, 'at');
+      copy.notifications = keepAfter(copy.notifications, 'at');
+      copy.customChallenges = keepAfter(copy.customChallenges, 'createdAt');
+      copy.messages = keepAfter(copy.messages, 'at');
+      copy.chanceEvents = keepAfter(copy.chanceEvents, 'createdAt');
+      copy.fortuneCards = keepAfter(copy.fortuneCards, 'acquiredAt');
+      copy.completedAt = Object.keys(copy.completedAt || {}).reduce(function(out, key) {
+        if (String(copy.completedAt[key]) >= resetAt) out[key] = copy.completedAt[key];
+        return out;
+      }, {});
+      if (!(copy.activity || []).some(function(item) { return item.type === 'challenge'; })) copy.challengeStatus = {};
+      if (!(copy.activity || []).some(function(item) { return item.type === 'milestone'; })) copy.milestonesReached = [];
     }
     copy.dataResetAt = resetAt || undefined;
     return copy;

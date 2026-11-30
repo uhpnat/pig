@@ -139,6 +139,7 @@ export interface CustomChallenge {
   id: string
   title: string
   targetAmount: number
+  createdAt?: string
 }
 
 export interface AppSettings {

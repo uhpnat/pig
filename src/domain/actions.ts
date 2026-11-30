@@ -348,7 +348,7 @@ export function startChallenge(state: AppState, id: string, now = new Date().toI
 export function addCustomChallenge(state: AppState, title: string, targetAmount: number, now = new Date().toISOString()): AppState {
   if (!title.trim() || targetAmount <= 0) throw new DomainError('INVALID', 'Nhập tên và số tiền mục tiêu hợp lệ.')
   const s = clone(state)
-  s.customChallenges.push({ id: uid('cc'), title: title.trim(), targetAmount: Math.round(targetAmount) })
+  s.customChallenges.push({ id: uid('cc'), title: title.trim(), targetAmount: Math.round(targetAmount), createdAt: now })
   pushActivity(s, { at: now, type: 'challenge', title: `✏️ Tạo thử thách: ${title.trim()}`, status: 'pending' })
   return s
 }
@@ -406,7 +406,10 @@ export function clearSavingsDataKeepConfig(state: AppState, now = new Date().toI
   s.notifications = []
   s.challengeStatus = {}
   s.completedAt = {}
+  s.customChallenges = []
   s.milestonesReached = []
+  s.chanceEvents = []
+  s.fortuneCards = []
   s.messages = []
   if (s.journey) {
     pushActivity(s, {

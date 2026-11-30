@@ -12,12 +12,27 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
   const localResetAt = local.dataResetAt || ''
   const remoteResetAt = remote.dataResetAt || ''
   const resetAt = localResetAt >= remoteResetAt ? localResetAt : remoteResetAt
+  const clearBeforeReset = (source: AppState): AppState => {
+    if (!resetAt) return source
+    return {
+      ...source,
+      reveals: source.reveals.filter((item) => item.createdAt >= resetAt),
+      contributions: source.contributions.filter((item) => item.createdAt >= resetAt),
+      activity: source.activity.filter((item) => item.at >= resetAt),
+      notifications: source.notifications.filter((item) => item.at >= resetAt),
+      challengeStatus: source.activity.some((item) => item.type === 'challenge' && item.at >= resetAt) ? source.challengeStatus : {},
+      completedAt: Object.fromEntries(Object.entries(source.completedAt).filter(([, at]) => at >= resetAt)),
+      customChallenges: (source.customChallenges || []).filter((item) => Boolean(item.createdAt && item.createdAt >= resetAt)),
+      milestonesReached: source.activity.some((item) => item.type === 'milestone' && item.at >= resetAt) ? source.milestonesReached : [],
+      messages: (source.messages || []).filter((item) => item.at >= resetAt),
+      chanceEvents: (source.chanceEvents || []).filter((item) => item.createdAt >= resetAt),
+      fortuneCards: (source.fortuneCards || []).filter((item) => item.acquiredAt >= resetAt),
+    }
+  }
   // A reset is a synchronization boundary. Data from snapshots predating the reset
   // must never participate in the usual union merge.
-  const localSource = localResetAt < resetAt ? { ...local, reveals: [], contributions: [], activity: [], notifications: [], challengeStatus: {}, completedAt: {}, customChallenges: [], milestonesReached: [], messages: [], chanceEvents: [], fortuneCards: [] } : local
-  const remoteSource = remoteResetAt < resetAt ? { ...remote, reveals: [], contributions: [], activity: [], notifications: [], challengeStatus: {}, completedAt: {}, customChallenges: [], milestonesReached: [], messages: [], chanceEvents: [], fortuneCards: [] } : remote
-  local = localSource
-  remote = remoteSource
+  local = clearBeforeReset(local)
+  remote = clearBeforeReset(remote)
   // Determine which side has the most recent journey/settings update so name/role edits are never overwritten by stale remote state
   const localSettingsAt = local.activity?.find((a) => a.type === 'settings')?.at ?? ''
   const remoteSettingsAt = remote.activity?.find((a) => a.type === 'settings')?.at ?? ''
