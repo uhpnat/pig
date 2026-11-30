@@ -558,7 +558,11 @@ export default function CouplePage() {
             if (out) {
               setClearKeepCfgOpen(false)
               setConfirmText('')
-              toast('Đã xoá dữ liệu tiết kiệm & giữ nguyên cấu hình ban đầu! 🌱')
+              try {
+                sessionStorage.setItem('piggy_landing_home_once', 'true')
+              } catch {}
+              window.location.hash = '#/'
+              window.location.reload()
             }
           }}
           className="mt-3 space-y-3 text-sm"

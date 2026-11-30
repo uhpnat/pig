@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+﻿import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { FullLayout, TabLayout } from '@/components/Layout'
 import { ROLE_CONFIG_KEY } from '@/components/GenderSelectDialog'
@@ -31,6 +31,23 @@ function Gate({ children }: { children: ReactNode }) {
  */
 function HomeGate({ children }: { children: ReactNode }) {
   const { journey, state, today, goalReached } = useStore()
+  const forceHomeOnceRef = useRef<boolean | null>(null)
+  if (forceHomeOnceRef.current === null) {
+    try {
+      forceHomeOnceRef.current = sessionStorage.getItem('piggy_landing_home_once') === 'true'
+    } catch {
+      forceHomeOnceRef.current = false
+    }
+  }
+  const forceHomeOnce = forceHomeOnceRef.current
+
+  useEffect(() => {
+    if (!forceHomeOnce) return
+    try {
+      sessionStorage.removeItem('piggy_landing_home_once')
+    } catch {}
+  }, [forceHomeOnce])
+
   if (!journey || !journey.setupDone) return <Navigate to="/welcome" replace />
 
   const isRoleConfigured =
@@ -39,7 +56,7 @@ function HomeGate({ children }: { children: ReactNode }) {
     (localStorage.getItem('piggy_my_member') === 'a' || localStorage.getItem('piggy_my_member') === 'b')
 
   const hasTodayReveal = state.reveals.some((r) => r.date === today)
-  if (isRoleConfigured && !hasTodayReveal && !goalReached && journey.revealEnabled !== false) {
+  if (!forceHomeOnce && isRoleConfigured && !hasTodayReveal && !goalReached && journey.revealEnabled !== false) {
     return <Navigate to="/reveal" replace />
   }
   return <>{children}</>
@@ -58,7 +75,7 @@ export const ROUTE_THEME: Record<string, { top: string; bottom: string }> = {
   '/couple': { top: '#fde8f1', bottom: '#fdf2f7' },
   '/welcome': { top: '#f3e8ff', bottom: '#fff7fa' },
   '/journal': { top: '#e0f2fe', bottom: '#ffeef5' },
-  '/chance': { top: '#fae8ff', bottom: '#fde8f1' },
+  '/chance': { top: '#100b2b', bottom: '#21123e' },
   '/stats': { top: '#e0f2fe', bottom: '#ffeef5' },
   '/notifications': { top: '#fce7f3', bottom: '#ffeef5' },
 }

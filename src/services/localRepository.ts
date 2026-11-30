@@ -636,11 +636,6 @@ export class LocalRepository implements Repository {
     if (!this.endpointUrl()) throw new Error('App chưa kết nối Google Sheet nên không thể xoá dữ liệu đồng bộ. Hãy kết nối rồi thử lại.')
     const remote = await this.pullFromSheet(true, true)
     if (!remote) throw new Error(this.syncStatus.lastError || 'Không thể tải dữ liệu mới nhất từ Google Sheet.')
-    try {
-      localStorage.removeItem('piggy_role_confirmed_v2')
-      localStorage.removeItem('piggy_gender_configured')
-      localStorage.removeItem('piggy_my_member')
-    } catch {}
     const cur = read()
     const next = A.clearSavingsDataKeepConfig(cur)
     // Write through as a replacement. A normal merge would resurrect cleared rows from

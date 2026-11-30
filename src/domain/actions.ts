@@ -511,7 +511,12 @@ export function drawChance(
   const partnerId: MemberId = member === 'a' ? 'b' : 'a'
   const partnerName = j.members[partnerId]?.name ?? 'Người ấy'
 
-  // Rule: Only 1 person in the couple can open Chance per day!
+  const todayFortune = (s.fortuneCards ?? []).find((card) => card.date === today)
+  if (todayFortune) {
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay đã có người rút Thẻ Khí Vận rồi. Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng!')
+  }
+
+  // Rule: the couple may open only one card total (Chance or Fortune) each day.
   const todayChance = (s.chanceEvents ?? []).find((e) => e.date === today)
   if (todayChance) {
     if (todayChance.member === member) {
@@ -519,7 +524,7 @@ export function drawChance(
     } else {
       throw new DomainError(
         'COUPLE_CHANCE_ALREADY_DRAWN_TODAY',
-        `Hôm nay ${partnerName} đã mở Thẻ Cơ Hội rồi! Mỗi ngày chỉ 1 người được mở thôi (bạn không bị mất lượt tháng).`,
+        `Hôm nay ${partnerName} đã mở Thẻ Cơ Hội rồi! Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng.`,
       )
     }
   }
@@ -650,14 +655,17 @@ export function drawFortune(
   const s = clone(state)
   const j = requireJourney(s)
   const monthKey = today.slice(0, 7)
+  const todayChance = (s.chanceEvents ?? []).find((event) => event.date === today)
+  if (todayChance) {
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay đã có người mở Thẻ Cơ Hội rồi. Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng!')
+  }
+  const todayFortune = (s.fortuneCards ?? []).find((card) => card.date === today)
+  if (todayFortune) {
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay đã mở thẻ rồi. Mỗi ngày cả hai chỉ mở được 1 thẻ tổng cộng!')
+  }
   const monthlyCount = (s.fortuneCards ?? []).filter((c) => c.member === member && c.date.startsWith(monthKey)).length
   if (monthlyCount >= 5) {
     throw new DomainError('FORTUNE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Khí Vận của tháng này rồi!')
-  }
-
-  const drawnToday = (s.fortuneCards ?? []).some((c) => c.member === member && c.date === today)
-  if (drawnToday) {
-    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã rút Thẻ Khí Vận rồi, hãy quay lại vào ngày mai nhé!')
   }
 
   const template = FORTUNE_CARD_TEMPLATES[Math.floor(Math.random() * FORTUNE_CARD_TEMPLATES.length)]
