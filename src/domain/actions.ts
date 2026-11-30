@@ -482,6 +482,23 @@ const CHANCE_POSITIVE_SCENARIOS = [
   { title: 'Heo đất nhả lộc', desc: 'Chăm heo béo tốt, hôm nay heo nhả lộc may mắn cho hai bạn!' },
 ]
 
+/** Daily bonus cards unlock only after both members have approved today's revealed contributions (2/2). */
+export function areDailyContributionsConfirmed(state: AppState, today: string): boolean {
+  const reveal = state.reveals.find((item) => item.date === today)
+  if (!reveal) return false
+  return (['a', 'b'] as MemberId[]).every((member) => {
+    if (reveal.amounts[member] <= 0) return true
+    const contribution = state.contributions.find((item) => item.revealId === reveal.id && item.member === member)
+    return contribution?.status === 'confirmed'
+  })
+}
+
+function requireDailyConfirmations(state: AppState, today: string): void {
+  if (!areDailyContributionsConfirmed(state, today)) {
+    throw new DomainError('INVALID', 'Hãy mở số tiền hôm nay và đợi cả hai xác nhận đủ 2/2 trước khi bốc thẻ nhé.')
+  }
+}
+
 export function drawChance(
   state: AppState,
   member: MemberId,
@@ -490,6 +507,7 @@ export function drawChance(
 ): { nextState: AppState; event: ChanceEvent } {
   const s = clone(state)
   const j = requireJourney(s)
+  requireDailyConfirmations(s, today)
   const monthKey = today.slice(0, 7)
   const partnerId: MemberId = member === 'a' ? 'b' : 'a'
   const partnerName = j.members[partnerId]?.name ?? 'Người ấy'
@@ -611,6 +629,7 @@ export function drawFortune(
 ): { nextState: AppState; card: FortuneCard } {
   const s = clone(state)
   const j = requireJourney(s)
+  requireDailyConfirmations(s, today)
   const monthKey = today.slice(0, 7)
   const monthlyCount = (s.fortuneCards ?? []).filter((c) => c.member === member && c.date.startsWith(monthKey)).length
   if (monthlyCount >= 5) {
