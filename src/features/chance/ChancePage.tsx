@@ -604,23 +604,21 @@ export default function ChancePage() {
             <div aria-hidden className="pointer-events-none absolute left-[12%] top-[13%] h-1 w-1 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,.7)]" />
             <div aria-hidden className="pointer-events-none absolute right-[17%] top-[22%] h-1.5 w-1.5 rounded-full bg-amber-200 shadow-[0_0_14px_5px_rgba(253,230,138,.65)]" />
             <div aria-hidden className="pointer-events-none absolute bottom-[18%] left-[24%] h-1.5 w-1.5 rounded-full bg-pink-200 shadow-[0_0_14px_5px_rgba(251,207,232,.65)]" />
-            <div className="relative w-full max-w-[350px]" style={{ perspective: '1200px', WebkitPerspective: '1200px' }}>
+            <div className="relative w-full max-w-[350px]">
               <div className="absolute -inset-3 rounded-[38px] bg-gradient-to-br from-amber-300/30 via-fuchsia-400/25 to-indigo-400/30 blur-xl" />
               <div
-                className="relative h-[455px] w-full transition-transform duration-[650ms] [transition-timing-function:cubic-bezier(.2,.75,.25,1)]"
-                style={{
-                  transform: revealModal.flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                  transformStyle: 'preserve-3d',
-                  WebkitTransformStyle: 'preserve-3d',
-                }}
+                className="relative h-[455px] w-full"
               >
                 {/* Animated card back while the result is being prepared */}
                 <div
                   className="absolute inset-0 flex flex-col items-center overflow-hidden rounded-[32px] border border-white/70 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,.45)]"
                   style={{
                     background: revealModal.type === 'chance' ? 'linear-gradient(145deg,#7c2d12 0%,#ea580c 45%,#fbbf24 100%)' : 'linear-gradient(145deg,#312e81 0%,#7c3aed 48%,#ec4899 100%)',
-                    backfaceVisibility: 'hidden',
-                    WebkitBackfaceVisibility: 'hidden',
+                    opacity: revealModal.flipped ? 0 : 1,
+                    transform: revealModal.flipped ? 'scale(.78) rotate(-7deg)' : 'scale(1) rotate(0deg)',
+                    zIndex: revealModal.flipped ? 0 : 2,
+                    pointerEvents: revealModal.flipped ? 'none' : 'auto',
+                    transition: 'opacity 260ms ease, transform 480ms cubic-bezier(.2,.75,.25,1)',
                   }}
                 >
                   <div aria-hidden className="absolute inset-2 rounded-[26px] border border-white/35" />
@@ -651,9 +649,11 @@ export default function ChancePage() {
                   className="absolute inset-0 flex flex-col overflow-hidden rounded-[32px] border border-white/80 p-5 text-center text-white shadow-[0_24px_80px_rgba(0,0,0,.45)]"
                   style={{
                     background: revealModal.type === 'chance' ? 'linear-gradient(150deg,#fbbf24 0%,#f97316 48%,#e11d48 100%)' : 'linear-gradient(150deg,#6366f1 0%,#9333ea 48%,#db2777 100%)',
-                    transform: 'rotateY(180deg)',
-                    backfaceVisibility: 'hidden',
-                    WebkitBackfaceVisibility: 'hidden',
+                    opacity: revealModal.flipped ? 1 : 0,
+                    transform: revealModal.flipped ? 'scale(1) rotate(0deg)' : 'scale(.82) rotate(7deg)',
+                    zIndex: revealModal.flipped ? 2 : 0,
+                    pointerEvents: revealModal.flipped ? 'auto' : 'none',
+                    transition: 'opacity 320ms ease 100ms, transform 500ms cubic-bezier(.2,.75,.25,1)',
                   }}
                 >
                   <div aria-hidden className="absolute inset-2 rounded-[25px] border border-white/35" />
