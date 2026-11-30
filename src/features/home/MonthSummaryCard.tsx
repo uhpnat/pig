@@ -17,6 +17,8 @@ interface MonthSummaryCardProps {
   moneyFemale: number
   adjMale?: number
   adjFemale?: number
+  chanceMale?: number
+  chanceFemale?: number
   onSelectMonth: (ym: string) => void
   onOpenHistory: () => void
 }
@@ -34,6 +36,8 @@ export function MonthSummaryCard({
   moneyFemale,
   adjMale,
   adjFemale,
+  chanceMale = 0,
+  chanceFemale = 0,
   onSelectMonth,
   onOpenHistory,
 }: MonthSummaryCardProps) {
@@ -112,6 +116,18 @@ export function MonthSummaryCard({
             {memberFemale.name}: {adjFemale && adjFemale > 0 ? `+${vnd(adjFemale)}` : adjFemale ? `-${vnd(Math.abs(adjFemale))}` : '0đ'}
           </span>
         </div>
+      ) : null}
+      {(chanceMale || chanceFemale) ? (
+        <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-indigo-700">
+          <span>🎲 Điều chuyển Cơ Hội:</span>
+          <span>
+            {memberMale.name}: {chanceMale < 0 ? `−${vnd(Math.abs(chanceMale))}` : `+${vnd(chanceMale)}`} ·{' '}
+            {memberFemale.name}: {chanceFemale < 0 ? `−${vnd(Math.abs(chanceFemale))}` : `+${vnd(chanceFemale)}`}
+          </span>
+        </div>
+      ) : null}
+      {(chanceMale || chanceFemale) ? (
+        <p className="mt-0.5 text-[9px] font-semibold text-slate-500">Số góp tháng sẽ cập nhật sau khi cả hai xác nhận 2/2; điều chuyển không làm đổi tổng quỹ.</p>
       ) : null}
       <MemberSplitBar
         pctMale={pctMale}

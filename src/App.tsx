@@ -75,7 +75,7 @@ export const ROUTE_THEME: Record<string, { top: string; bottom: string }> = {
   '/couple': { top: '#fde8f1', bottom: '#fdf2f7' },
   '/welcome': { top: '#f3e8ff', bottom: '#fff7fa' },
   '/journal': { top: '#e0f2fe', bottom: '#ffeef5' },
-  '/chance': { top: '#100b2b', bottom: '#21123e' },
+  '/chance': { top: '#eff6ff', bottom: '#fde8f1' },
   '/stats': { top: '#e0f2fe', bottom: '#ffeef5' },
   '/notifications': { top: '#fce7f3', bottom: '#ffeef5' },
 }

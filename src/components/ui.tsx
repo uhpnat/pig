@@ -325,7 +325,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
   )
 }
 
-export function Modal({ open, onClose, title, children, dark = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; dark?: boolean }) {
+export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -337,7 +337,7 @@ export function Modal({ open, onClose, title, children, dark = false }: { open: 
     <AnimatePresence>
       {open && (
         <motion.div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px] ${dark ? 'bg-[#08051a]/80' : 'bg-[#1e1b4b]/50'}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e1b4b]/50 p-4 backdrop-blur-[2px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -353,14 +353,14 @@ export function Modal({ open, onClose, title, children, dark = false }: { open: 
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.94, opacity: 0 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={`max-h-[85dvh] w-full max-w-[410px] overflow-y-auto rounded-[32px] border-2 p-5 shadow-2xl outline-none ${dark ? 'border-violet-200/20 text-violet-50 shadow-[0_20px_70px_rgba(0,0,0,.55)]' : 'border-white text-[#1e1b4b]'}`}
+            className="max-h-[85dvh] w-full max-w-[410px] overflow-y-auto rounded-[32px] border-2 border-white p-5 text-[#1e1b4b] shadow-2xl outline-none"
             style={{
-              background: dark ? 'linear-gradient(155deg, #24174b 0%, #17112f 65%, #2b123e 100%)' : 'linear-gradient(180deg, #ffffff 0%, #fff5f9 100%)',
+              background: 'linear-gradient(180deg, #ffffff 0%, #fff5f9 100%)',
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className={`h2 ${dark ? '!text-violet-50' : '!text-[#1e1b4b]'}`}>{title}</h2>
-              <IconButton label="Đóng" size="sm" onClick={onClose} className={dark ? '!border !border-white/10 !bg-white/10 !text-white !shadow-none' : '!bg-[#f3e8ff] !text-[#6d28d9] !shadow-none'}>
+              <h2 className="h2 !text-[#1e1b4b]">{title}</h2>
+              <IconButton label="Đóng" size="sm" onClick={onClose} className="!bg-[#f3e8ff] !text-[#6d28d9] !shadow-none">
                 <X size={18} />
               </IconButton>
             </div>

@@ -173,6 +173,8 @@ export default function HomePage() {
   const activeMoneyFemale = isBMale ? activeAmountA : activeAmountB
   const adjMale = isBMale ? adj.b.fortuneBonus : adj.a.fortuneBonus
   const adjFemale = isBMale ? adj.a.fortuneBonus : adj.b.fortuneBonus
+  const chanceMale = isBMale ? adj.b.chanceNet : adj.a.chanceNet
+  const chanceFemale = isBMale ? adj.a.chanceNet : adj.b.chanceNet
 
   const isMyMale = myMember?.gender === 'male'
 
@@ -381,6 +383,8 @@ export default function HomePage() {
                 moneyFemale={activeMoneyFemale}
                 adjMale={adjMale}
                 adjFemale={adjFemale}
+                chanceMale={chanceMale}
+                chanceFemale={chanceFemale}
                 onSelectMonth={setSelectedMonthKey}
                 onOpenHistory={() => setMonthListModalOpen(true)}
               />
