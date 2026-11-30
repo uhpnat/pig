@@ -129,7 +129,7 @@ export default function HomePage() {
   const baseMonthA = monthContribs.filter((c) => c.member === 'a').reduce((sum, c) => sum + c.amount, 0)
   const baseMonthB = monthContribs.filter((c) => c.member === 'b').reduce((sum, c) => sum + c.amount, 0)
   // Chance is already transferred into that day's pending/confirmed contribution amounts.
-  // Only fortune bonuses are external to contributions and should be added here.
+  // Only legacy fortune bonuses are external to contributions and added here.
   const monthA = Math.max(0, baseMonthA + adj.a.fortuneBonus)
   const monthB = Math.max(0, baseMonthB + adj.b.fortuneBonus)
   const monthSaved = monthA + monthB

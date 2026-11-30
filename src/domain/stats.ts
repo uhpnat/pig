@@ -175,7 +175,8 @@ export function getMonthlyAdjustments(
     }
   }
 
-  // 2. Fortune Cards: Multiplier bonuses
+  // 2. Legacy Fortune Cards: virtual multiplier bonuses. New multipliers are
+  // stored in the contribution itself and must not be counted a second time.
   for (const f of state.fortuneCards ?? []) {
     if (f.used && f.usedAt && f.usedAt.startsWith(monthKey) && f.effect === 'multiplier') {
       const target = f.usedOn || f.member

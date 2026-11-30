@@ -169,6 +169,8 @@ export interface ChanceEvent {
   amount: number // Transfer amount (positive value), e.g. 43,600
   /** Older events omitted this and transferred partner → opener. */
   transfer?: 'opener_to_partner' | 'partner_to_opener'
+  /** Exact contribution totals after applying the card, for an unambiguous reveal. */
+  resultingAmounts?: Record<MemberId, number>
   title: string
   description: string
   createdAt: string
@@ -189,6 +191,7 @@ export interface FortuneCard {
   used: boolean
   usedAt?: string
   usedOn?: MemberId
+  /** Legacy virtual multiplier bonus; new multipliers are added to the contribution itself. */
   appliedBonus?: number
 }
 

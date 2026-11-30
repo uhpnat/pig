@@ -471,7 +471,7 @@ export function markChatRead(state: AppState, by: MemberId): AppState {
   return changed ? s : state
 }
 
-const CHANCE_POSITIVE_SCENARIOS = [
+const CHANCE_LUCKY_SCENARIOS = [
   { title: 'Trúng vé số cào mini', desc: 'Mua vui vẻ mà trúng thật, lộc bất ngờ bỏ thêm vào quỹ heo!' },
   { title: 'Người yêu khao trà sữa', desc: 'Hôm nay được người ấy bao trọn gói, dôi ra một khoản tiết kiệm!' },
   { title: 'Lộc lá túi áo cũ', desc: 'Mò trúng tờ tiền cất kỹ từ năm ngoái trong áo khoác!' },
@@ -480,6 +480,13 @@ const CHANCE_POSITIVE_SCENARIOS = [
   { title: 'Bữa cơm ấm cúng', desc: 'Hai đứa tự nấu ăn ngon rẻ tại nhà, tiết kiệm được kha khá chi phí!' },
   { title: 'Trả giá siêu đỉnh', desc: 'Ra chợ khéo miệng được cô bán hàng bớt tiền mua đồ!' },
   { title: 'Heo đất nhả lộc', desc: 'Chăm heo béo tốt, hôm nay heo nhả lộc may mắn cho hai bạn!' },
+]
+
+const CHANCE_UNLUCKY_SCENARIOS = [
+  { title: 'Vận may ghé nhầm bên', desc: 'Lượt này thẻ nghiêng về phía người ấy một chút.' },
+  { title: 'Thử thách nho nhỏ', desc: 'Khoản góp hôm nay nhích lên một chút — xem như thử thách nhỏ nha!' },
+  { title: 'Người ấy được ưu tiên', desc: 'Hôm nay vận may ưu ái người ấy hơn một chút.' },
+  { title: 'Xí ngầu chưa về phía bạn', desc: 'Lượt này người ấy nhận phần thuận lợi hơn.' },
 ]
 
 /** Both revealed contributions must still be pending (not yet mutually approved 2/2). */
@@ -539,16 +546,18 @@ export function drawChance(
   const openerContribution = s.contributions.find((item) => item.revealId === reveal.id && item.member === member)!
   const partnerContribution = s.contributions.find((item) => item.revealId === reveal.id && item.member === partnerId)!
 
-  // The opener transfers part of their randomized deposit to their partner.
-  // Cap it at the opener's contribution so the amount cannot become negative.
+  // Randomly move part of today's randomized deposit in either direction.
   const rawAbs = Math.floor(20000 + Math.random() * 80000)
   const requestedAmount = Math.round(rawAbs / 100) * 100
-  const amount = Math.min(requestedAmount, openerContribution.amount)
-  reveal.amounts[member] -= amount
-  reveal.amounts[partnerId] += amount
+  const transfer: Exclude<ChanceEvent['transfer'], undefined> = Math.random() < 0.5 ? 'opener_to_partner' : 'partner_to_opener'
+  const donorContribution = transfer === 'opener_to_partner' ? openerContribution : partnerContribution
+  const amount = Math.min(requestedAmount, donorContribution.amount)
+  const openerDelta = transfer === 'opener_to_partner' ? -amount : amount
+  reveal.amounts[member] += openerDelta
+  reveal.amounts[partnerId] -= openerDelta
   reveal.updatedAt = now
-  openerContribution.amount -= amount
-  partnerContribution.amount += amount
+  openerContribution.amount += openerDelta
+  partnerContribution.amount -= openerDelta
 
   // The amount changed, so any earlier 1/2 approval must be repeated against
   // the updated daily amounts.
@@ -559,18 +568,20 @@ export function drawChance(
     contribution.confirmationResetAt = now
   }
 
-  const scenario = CHANCE_POSITIVE_SCENARIOS[Math.floor(Math.random() * CHANCE_POSITIVE_SCENARIOS.length)]
+  const scenarios = transfer === 'opener_to_partner' ? CHANCE_LUCKY_SCENARIOS : CHANCE_UNLUCKY_SCENARIOS
+  const scenario = scenarios[Math.floor(Math.random() * scenarios.length)]
 
   const event: ChanceEvent = {
     id: uid('chn'),
-    member, // Opener transfers the amount
-    partner: partnerId, // Partner receives it
+    member,
+    partner: partnerId,
     date: today,
     amount,
-    transfer: 'opener_to_partner',
+    transfer,
     title: scenario.title,
     description: scenario.desc,
     createdAt: now,
+    resultingAmounts: { [member]: openerContribution.amount, [partnerId]: partnerContribution.amount },
   }
 
   s.chanceEvents = [event, ...(s.chanceEvents ?? [])].slice(0, 80)
@@ -580,16 +591,18 @@ export function drawChance(
   pushActivity(s, {
     at: now,
     type: 'system',
-    title: `🎉 Chúc mừng ${memberName} mở được Cơ Hội trị giá ${vnd(amount)}`,
-    description: `${scenario.title} · Hai khoản góp hôm nay cần được xác nhận lại 2/2.`,
+    title: transfer === 'opener_to_partner'
+      ? `🎉 ${memberName} được giảm ${vnd(amount)} tiền góp hôm nay`
+      : `🥲 ${memberName} cần góp thêm ${vnd(amount)} hôm nay`,
+    description: `${scenario.title} · Hôm nay ${memberName} góp ${vnd(openerContribution.amount)}, ${partnerName} góp ${vnd(partnerContribution.amount)}. Hai khoản cần xác nhận lại 2/2.`,
     status: 'done',
   })
 
   pushNotification(
     s,
     'milestone',
-    `${memberName} mở thẻ cơ hội`,
-    `Chúc mừng bạn! Thẻ Cơ Hội hôm nay trị giá ${vnd(amount)}. Hai khoản góp cần được xác nhận lại 2/2.`,
+    transfer === 'opener_to_partner' ? `${memberName} được giảm tiền góp!` : `${memberName} cần góp thêm hôm nay`,
+    `${transfer === 'opener_to_partner' ? 'Chúc mừng' : 'Ôi'} ${memberName}, Thẻ Cơ Hội ${transfer === 'opener_to_partner' ? 'giảm' : 'tăng'} ${vnd(amount)} tiền góp. Hôm nay ${memberName} góp ${vnd(openerContribution.amount)}, ${partnerName} góp ${vnd(partnerContribution.amount)}. Cả hai cần xác nhận lại 2/2.`,
     now,
     member,
     'all',
@@ -728,21 +741,36 @@ export function useFortuneCard(
   const memberName = j.members[member].name
   const targetName = j.members[targetMember].name
 
-  let bonusDesc = ''
+  let effectDesc = ''
   if (card.effect === 'multiplier') {
     const mult = card.multiplier || 1.25
     const todayReveal = s.reveals.find((r) => r.date === today)
-    const baseAmount = todayReveal?.amounts[targetMember] || Math.round(j.goal / (j.months * 30 * 2)) || 50000
+    const targetContribution = todayReveal
+      ? s.contributions.find((item) => item.revealId === todayReveal.id && item.member === targetMember)
+      : undefined
+    if (!todayReveal || !targetContribution) {
+      throw new DomainError('INVALID', 'Không tìm thấy khoản góp hôm nay để áp dụng thẻ Đòn Bẩy.')
+    }
+    const baseAmount = targetContribution.amount
     const bonus = Math.round(baseAmount * (mult - 1))
-    card.appliedBonus = bonus
-    bonusDesc = ` (+${vnd(bonus)})`
+    targetContribution.amount += bonus
+    targetContribution.confirmedBy = []
+    targetContribution.confirmedAt = null
+    targetContribution.status = 'pending'
+    targetContribution.confirmationResetAt = now
+    todayReveal.amounts[targetMember] += bonus
+    todayReveal.updatedAt = now
+    // New multiplier effects are included in the contribution itself, not
+    // counted as a separate virtual amount in the savings total.
+    card.appliedBonus = 0
+    effectDesc = `${targetName} góp ${vnd(targetContribution.amount)} hôm nay (tăng ${vnd(bonus)}). Khoản góp cần xác nhận lại 2/2.`
   }
 
   pushActivity(s, {
     at: now,
     type: 'system',
     title: `${memberName} kích hoạt ${card.name}`,
-    description: `Áp dụng lên ${targetName}: ${card.description}${bonusDesc}`,
+    description: effectDesc ? `${card.description} ${effectDesc}` : `Áp dụng lên ${targetName}: ${card.description}`,
     status: 'done',
   })
 
@@ -750,7 +778,7 @@ export function useFortuneCard(
     s,
     'challenge',
     `${memberName} dùng ${card.name}`,
-    `Áp dụng lên ${targetName}`,
+    effectDesc || `Áp dụng lên ${targetName}`,
     now,
     member,
   )
