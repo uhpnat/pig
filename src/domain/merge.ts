@@ -1,4 +1,4 @@
-import type { Activity, AppNotification, AppState, ChatMessage, Contribution, Reveal } from './types'
+import type { Activity, AppNotification, AppState, ChanceEvent, ChatMessage, Contribution, FortuneCard, Reveal } from './types'
 
 /**
  * Merges two AppState snapshots (local & remote) without losing either partner's actions:
@@ -167,6 +167,27 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
   }
   const messages = [...msgMap.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-80)
 
+  // 7. Merge chance events (union by id, newest first, keep last 60)
+  const chanceMap = new Map<string, ChanceEvent>()
+  for (const c of [...(remote.chanceEvents ?? []), ...(local.chanceEvents ?? [])]) {
+    if (!chanceMap.has(c.id)) {
+      chanceMap.set(c.id, c)
+    }
+  }
+  const chanceEvents = [...chanceMap.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 60)
+
+  // 8. Merge fortune cards (union by id; used card state overrides unused)
+  const fortuneMap = new Map<string, FortuneCard>()
+  for (const f of [...(remote.fortuneCards ?? []), ...(local.fortuneCards ?? [])]) {
+    const prev = fortuneMap.get(f.id)
+    if (!prev) {
+      fortuneMap.set(f.id, f)
+    } else {
+      fortuneMap.set(f.id, f.used ? f : prev.used ? prev : f)
+    }
+  }
+  const fortuneCards = [...fortuneMap.values()].sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).slice(0, 80)
+
   return {
     version: 1,
     journey,
@@ -180,6 +201,8 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
     customChallenges: [...customMap.values()],
     milestonesReached,
     messages,
+    chanceEvents,
+    fortuneCards,
     settings: local.settings,
     invite: remote.invite ?? local.invite,
   }

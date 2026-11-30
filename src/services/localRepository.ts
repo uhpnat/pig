@@ -206,6 +206,8 @@ export class LocalRepository implements Repository {
               notifications: state.notifications.slice(0, 10),
               milestonesReached: state.milestonesReached,
               messages: (state.messages ?? []).slice(-50),
+              chanceEvents: (state.chanceEvents ?? []).slice(0, 30),
+              fortuneCards: (state.fortuneCards ?? []).slice(0, 40),
             },
       }
       await fetch(`https://ntfy.sh/${this.realtimeTopic()}`, {
@@ -642,6 +644,31 @@ export class LocalRepository implements Repository {
   voidContribution(id: string) { return this.mutate((s) => A.voidContribution(s, id)) }
   startChallenge(id: string) { return this.mutate((s) => A.startChallenge(s, id)) }
   addCustomChallenge(t: string, n: number) { return this.mutate((s) => A.addCustomChallenge(s, t, n)) }
+  async drawChance(member: Parameters<Repository['drawChance']>[0]) {
+    let drawnEvent: any = null
+    const next = await this.mutate((s) => {
+      const res = A.drawChance(s, member, todayIn(s.journey?.timezone))
+      drawnEvent = res.event
+      return res.nextState
+    }, member)
+    return { state: next, event: drawnEvent! }
+  }
+  async drawFortune(member: Parameters<Repository['drawFortune']>[0]) {
+    let drawnCard: any = null
+    const next = await this.mutate((s) => {
+      const res = A.drawFortune(s, member, todayIn(s.journey?.timezone))
+      drawnCard = res.card
+      return res.nextState
+    }, member)
+    return { state: next, card: drawnCard! }
+  }
+  useFortuneCard(
+    cardId: Parameters<Repository['useFortuneCard']>[0],
+    member: Parameters<Repository['useFortuneCard']>[1],
+    targetMember: Parameters<Repository['useFortuneCard']>[2],
+  ) {
+    return this.mutate((s) => A.useFortuneCard(s, cardId, member, targetMember), member)
+  }
   sendChatMessage(sender: Parameters<Repository['sendChatMessage']>[0], text: string) {
     return this.mutate((s) => A.sendChatMessage(s, sender, text), sender)
   }

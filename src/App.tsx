@@ -5,6 +5,7 @@ import { ROLE_CONFIG_KEY } from '@/components/GenderSelectDialog'
 import { PasscodeGate } from '@/components/PasscodeGate'
 import { useStore } from '@/hooks/useStore'
 import ChallengesPage from '@/features/challenges/ChallengesPage'
+import ChancePage from '@/features/chance/ChancePage'
 import CouplePage from '@/features/couple/CouplePage'
 import HomePage from '@/features/home/HomePage'
 import JournalPage from '@/features/journal/JournalPage'
@@ -58,6 +59,7 @@ export const ROUTE_THEME: Record<string, { top: string; bottom: string }> = {
   '/couple': { top: '#fde8f1', bottom: '#fdf2f7' },
   '/welcome': { top: '#f3e8ff', bottom: '#fff7fa' },
   '/journal': { top: '#e0f2fe', bottom: '#ffeef5' },
+  '/chance': { top: '#fae8ff', bottom: '#fde8f1' },
   '/challenges': { top: '#ede9fe', bottom: '#ffeef5' },
   '/stats': { top: '#e0f2fe', bottom: '#ffeef5' },
   '/notifications': { top: '#fce7f3', bottom: '#ffeef5' },
@@ -95,6 +97,7 @@ export default function App() {
         <Route element={<TabLayout />}>
           <Route path="/" element={<HomeGate><Page><HomePage /></Page></HomeGate>} />
           <Route path="/journal" element={<Gate><Page><JournalPage /></Page></Gate>} />
+          <Route path="/chance" element={<Gate><Page><ChancePage /></Page></Gate>} />
           <Route path="/challenges" element={<Gate><Page><ChallengesPage /></Page></Gate>} />
           <Route path="/couple" element={<Gate><Page><CouplePage /></Page></Gate>} />
         </Route>

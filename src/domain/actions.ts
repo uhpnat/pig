@@ -8,7 +8,10 @@ import {
   type AppNotification,
   type AppSettings,
   type AppState,
+  type ChanceEvent,
   type Contribution,
+  type FortuneCard,
+  type FortuneEffect,
   type Journey,
   type MemberId,
   type NotificationType,
@@ -462,6 +465,255 @@ export function markChatRead(state: AppState, by: MemberId): AppState {
     }
   }
   return changed ? s : state
+}
+
+const CHANCE_POSITIVE_SCENARIOS = [
+  { title: 'Trúng vé số cào mini', desc: 'Mua vui vẻ mà trúng thật, lộc bất ngờ bỏ thêm vào quỹ heo!' },
+  { title: 'Người yêu khao trà sữa', desc: 'Hôm nay được người ấy bao trọn gói, dôi ra một khoản tiết kiệm!' },
+  { title: 'Lộc lá túi áo cũ', desc: 'Mò trúng tờ tiền cất kỹ từ năm ngoái trong áo khoác!' },
+  { title: 'Thanh lý đồ cũ được giá', desc: 'Dọn phòng cuối tuần, bán được món đồ cũ giá hời!' },
+  { title: 'Sếp thưởng nóng', desc: 'Hoàn thành công việc xuất sắc, được sếp lì xì tiền tươi mừng công!' },
+  { title: 'Bữa cơm ấm cúng', desc: 'Hai đứa tự nấu ăn ngon rẻ tại nhà, tiết kiệm được kha khá chi phí!' },
+  { title: 'Trả giá siêu đỉnh', desc: 'Ra chợ khéo miệng được cô bán hàng bớt tiền mua đồ!' },
+  { title: 'Heo đất nhả lộc', desc: 'Chăm heo béo tốt, hôm nay heo nhả lộc may mắn cho hai bạn!' },
+]
+
+const CHANCE_NEGATIVE_SCENARIOS = [
+  { title: 'Cơn lốc bánh tráng trộn', desc: 'Chiều mát thèm ăn vặt, rủ nhau ăn sập tiệm bánh tráng!' },
+  { title: 'Topping trà sữa quá tay', desc: 'Trót lỡ gọi 5 loại thạch trân châu phô mai béo ngậy!' },
+  { title: 'Quên gạt chân chống', desc: 'Bị nhắc nhở lém lỉnh, tự giác nộp phạt vui vẻ!' },
+  { title: 'Bảo dưỡng tình yêu', desc: 'Xe dính đinh mini trên đường đi dạo mát hóng gió!' },
+  { title: 'Shopee sale nửa đêm', desc: 'Lỡ tay chốt đơn lúc 0h, ví tiền hao hụt nhẹ một chút!' },
+  { title: 'Mê ăn khuya xúc xích', desc: 'Đêm đói bụng rủ người yêu húp mì tôm xúc xích nóng hổi!' },
+  { title: 'Tự phạt lười biếng', desc: 'Hẹn nhau dậy sớm chạy bộ mà ngủ nướng khò khò!' },
+  { title: 'Cà phê cà pháo', desc: 'Tấp vào quán cà phê view đẹp ngồi tâm sự tốn kém chút đỉnh!' },
+]
+
+export function drawChance(
+  state: AppState,
+  member: MemberId,
+  today: string,
+  now = new Date().toISOString(),
+): { nextState: AppState; event: ChanceEvent } {
+  const s = clone(state)
+  const j = requireJourney(s)
+  const monthKey = today.slice(0, 7)
+  const monthlyCount = (s.chanceEvents ?? []).filter((e) => e.member === member && e.date.startsWith(monthKey)).length
+  if (monthlyCount >= 5) {
+    throw new DomainError('CHANCE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Cơ Hội của tháng này rồi!')
+  }
+
+  const drawnToday =
+    (s.chanceEvents ?? []).some((e) => e.member === member && e.date === today) ||
+    (s.fortuneCards ?? []).some((c) => c.member === member && c.date === today)
+  if (drawnToday) {
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã rút 1 lượt rồi, hãy quay lại vào ngày mai nhé!')
+  }
+
+  // Random +- from 20,000 to 100,000 unrounded (step of 100đ for authentic currency feel)
+  const isPositive = Math.random() < 0.6
+  const rawAbs = Math.floor(20000 + Math.random() * 80000)
+  const unroundedAmount = Math.round(rawAbs / 100) * 100
+  const amount = isPositive ? unroundedAmount : -unroundedAmount
+
+  const pool = isPositive ? CHANCE_POSITIVE_SCENARIOS : CHANCE_NEGATIVE_SCENARIOS
+  const scenario = pool[Math.floor(Math.random() * pool.length)]
+
+  const event: ChanceEvent = {
+    id: uid('chn'),
+    member,
+    date: today,
+    amount,
+    title: scenario.title,
+    description: scenario.desc,
+    createdAt: now,
+  }
+
+  s.chanceEvents = [event, ...(s.chanceEvents ?? [])].slice(0, 80)
+
+  // If positive amount, automatically record as a bonus contribution to the piggy bank!
+  if (amount > 0) {
+    s.contributions.unshift({
+      id: uid('ct_chn'),
+      member,
+      revealId: null,
+      amount,
+      date: today,
+      status: 'confirmed',
+      notes: `🎲 Cơ Hội: ${scenario.title}`,
+      createdAt: now,
+      confirmedAt: now,
+      confirmedBy: ['a', 'b'],
+    })
+  }
+
+  const memberName = j.members[member].name
+  const signStr = amount > 0 ? `+${vnd(amount)}` : `-${vnd(Math.abs(amount))}`
+
+  pushActivity(s, {
+    at: now,
+    type: 'system',
+    title: `🎲 ${memberName} bốc Thẻ Cơ Hội: ${signStr}`,
+    description: `${scenario.title} – ${scenario.desc}`,
+    status: 'done',
+  })
+
+  pushNotification(
+    s,
+    'milestone',
+    `🎲 ${memberName} vừa bốc Thẻ Cơ Hội!`,
+    `${signStr}: ${scenario.title} – ${scenario.desc}`,
+    now,
+    member,
+  )
+
+  return { nextState: s, event }
+}
+
+const FORTUNE_CARD_TEMPLATES: {
+  effect: FortuneEffect
+  name: string
+  description: string
+  icon: string
+  multiplier?: number
+}[] = [
+  {
+    effect: 'penalty_shield',
+    name: '🛡️ Kim Bài Miễn Tử',
+    description: 'Miễn nộp phạt khi lỡ quên góp tiền trong ngày hoặc xóa 1 lần trễ hạn!',
+    icon: '🛡️',
+  },
+  {
+    effect: 'multiplier',
+    multiplier: 1.25,
+    name: '⚡ Đòn Bẩy x1.25',
+    description: 'Kích hoạt nhân 1.25 lần lượt đóng tiền của đối phương (hoặc bản thân)!',
+    icon: '⚡',
+  },
+  {
+    effect: 'multiplier',
+    multiplier: 1.5,
+    name: '🔥 Đòn Bẩy x1.5',
+    description: 'Kích hoạt nhân 1.5 lần lượt đóng tiền của đối phương (hoặc bản thân)!',
+    icon: '🔥',
+  },
+  {
+    effect: 'multiplier',
+    multiplier: 2.0,
+    name: '🌟 Đòn Bẩy x2.0',
+    description: 'Cực phẩm! Kích hoạt nhân đôi số tiền đóng của người ấy hoặc chính mình!',
+    icon: '🌟',
+  },
+  {
+    effect: 'swap',
+    name: '🔄 Hoán Đổi Định Mệnh',
+    description: 'Đổi số tiền mở quỹ ngày hôm nay với đối phương nếu đối phương bốc trúng số to hơn!',
+    icon: '🔄',
+  },
+  {
+    effect: 'sweet_reward',
+    name: '☕ Đặc Quyền Vòi Vĩnh',
+    description: 'Bắt người yêu phải mua cho bạn 1 ly trà sữa / cà phê hoặc mát-xa 15 phút!',
+    icon: '☕',
+  },
+]
+
+export function drawFortune(
+  state: AppState,
+  member: MemberId,
+  today: string,
+  now = new Date().toISOString(),
+): { nextState: AppState; card: FortuneCard } {
+  const s = clone(state)
+  const j = requireJourney(s)
+  const monthKey = today.slice(0, 7)
+  const monthlyCount = (s.fortuneCards ?? []).filter((c) => c.member === member && c.date.startsWith(monthKey)).length
+  if (monthlyCount >= 5) {
+    throw new DomainError('FORTUNE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Khí Vận của tháng này rồi!')
+  }
+
+  const drawnToday =
+    (s.chanceEvents ?? []).some((e) => e.member === member && e.date === today) ||
+    (s.fortuneCards ?? []).some((c) => c.member === member && c.date === today)
+  if (drawnToday) {
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã rút 1 lượt rồi, hãy quay lại vào ngày mai nhé!')
+  }
+
+  const template = FORTUNE_CARD_TEMPLATES[Math.floor(Math.random() * FORTUNE_CARD_TEMPLATES.length)]
+  const card: FortuneCard = {
+    id: uid('ftn'),
+    member,
+    date: today,
+    effect: template.effect,
+    multiplier: template.multiplier,
+    name: template.name,
+    description: template.description,
+    icon: template.icon,
+    acquiredAt: now,
+    used: false,
+  }
+
+  s.fortuneCards = [card, ...(s.fortuneCards ?? [])].slice(0, 80)
+
+  const memberName = j.members[member].name
+  pushActivity(s, {
+    at: now,
+    type: 'system',
+    title: `🔮 ${memberName} nhận Thẻ Khí Vận: ${card.name}`,
+    description: card.description,
+    status: 'done',
+  })
+
+  pushNotification(
+    s,
+    'milestone',
+    `🔮 ${memberName} vừa nhận Thẻ Khí Vận mới!`,
+    `Đã thu thập: ${card.name} vào Túi đồ!`,
+    now,
+    member,
+  )
+
+  return { nextState: s, card }
+}
+
+export function useFortuneCard(
+  state: AppState,
+  cardId: string,
+  member: MemberId,
+  targetMember: MemberId,
+  now = new Date().toISOString(),
+): AppState {
+  const s = clone(state)
+  const j = requireJourney(s)
+  const card = (s.fortuneCards ?? []).find((c) => c.id === cardId)
+  if (!card) throw new DomainError('NOT_FOUND', 'Không tìm thấy thẻ khí vận này.')
+  if (card.used) throw new DomainError('INVALID', 'Thẻ khí vận này đã được sử dụng rồi.')
+
+  card.used = true
+  card.usedAt = now
+  card.usedOn = targetMember
+
+  const memberName = j.members[member].name
+  const targetName = j.members[targetMember].name
+
+  pushActivity(s, {
+    at: now,
+    type: 'system',
+    title: `⚡ ${memberName} kích hoạt ${card.name}`,
+    description: `Áp dụng lên ${targetName}: ${card.description}`,
+    status: 'done',
+  })
+
+  pushNotification(
+    s,
+    'challenge',
+    `⚡ ${memberName} kích hoạt ${card.name}!`,
+    `Tác dụng lên ${targetName}: ${card.description}`,
+    now,
+    member,
+  )
+
+  return s
 }
 
 export { plannedShares, fmtDate }

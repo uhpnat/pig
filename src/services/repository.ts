@@ -1,4 +1,4 @@
-import type { AppSettings, AppState, DraftSetup, Journey, MemberId, Reveal } from '@/domain/types'
+import type { AppSettings, AppState, ChanceEvent, DraftSetup, FortuneCard, Journey, MemberId, Reveal } from '@/domain/types'
 
 export type Unsubscribe = () => void
 
@@ -38,6 +38,9 @@ export interface Repository {
   voidContribution(id: string): Promise<AppState>
   startChallenge(id: string): Promise<AppState>
   addCustomChallenge(title: string, target: number): Promise<AppState>
+  drawChance(member: MemberId): Promise<{ state: AppState; event: ChanceEvent }>
+  drawFortune(member: MemberId): Promise<{ state: AppState; card: FortuneCard }>
+  useFortuneCard(cardId: string, member: MemberId, targetMember: MemberId): Promise<AppState>
   sendChatMessage(sender: MemberId, text: string): Promise<AppState>
   markChatRead(by: MemberId): Promise<AppState>
   markNotificationsRead(): Promise<AppState>

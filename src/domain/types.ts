@@ -156,6 +156,33 @@ export interface DraftSetup {
   values: Record<string, unknown>
 }
 
+export interface ChanceEvent {
+  id: string
+  member: MemberId
+  date: string // YYYY-MM-DD
+  amount: number // +- 20,000 to 100,000 unrounded (e.g. +36500, -42200)
+  title: string
+  description: string
+  createdAt: string
+}
+
+export type FortuneEffect = 'penalty_shield' | 'multiplier' | 'swap' | 'sweet_reward'
+
+export interface FortuneCard {
+  id: string
+  member: MemberId
+  date: string // YYYY-MM-DD
+  effect: FortuneEffect
+  multiplier?: number // e.g. 1.1, 1.25, 1.5, 1.8, 2.0
+  name: string
+  description: string
+  icon: string
+  acquiredAt: string
+  used: boolean
+  usedAt?: string
+  usedOn?: MemberId
+}
+
 export interface AppState {
   version: 1
   journey: Journey | null
@@ -169,6 +196,8 @@ export interface AppState {
   customChallenges: CustomChallenge[]
   milestonesReached: number[]
   messages?: ChatMessage[]
+  chanceEvents?: ChanceEvent[]
+  fortuneCards?: FortuneCard[]
   settings: AppSettings
   invite: { code: string; expiresAt: string } | null
 }
@@ -181,6 +210,9 @@ export type DomainErrorCode =
   | 'INVALID'
   | 'OUT_OF_RANGE'
   | 'ALREADY_CONFIRMED'
+  | 'CHANCE_LIMIT_REACHED'
+  | 'FORTUNE_LIMIT_REACHED'
+  | 'DAILY_DRAW_REACHED'
 
 export class DomainError extends Error {
   code: DomainErrorCode

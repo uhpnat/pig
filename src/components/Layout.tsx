@@ -1,4 +1,4 @@
-import { Clock, Heart, Home, Trophy, WifiOff } from 'lucide-react'
+import { Clock, Heart, Home, Sparkles, Trophy, WifiOff } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ROUTE_THEME } from '@/App'
 import { CoupleChatDrawer } from '@/components/CoupleChatDrawer'
@@ -10,8 +10,9 @@ import { useOnline } from '@/hooks/useStore'
 const TABS = [
   { to: '/', label: 'Trang chủ', Icon: Home, end: true },
   { to: '/journal', label: 'Nhật ký', Icon: Clock },
+  { to: '/chance', label: 'Cơ hội', Icon: Sparkles },
   { to: '/challenges', label: 'Thử thách', Icon: Trophy },
-  { to: '/couple', label: 'Của chúng mình', Icon: Heart },
+  { to: '/couple', label: 'Đôi mình', Icon: Heart },
 ]
 
 export function AppFrame({ nav }: { nav: boolean }) {

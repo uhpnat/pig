@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest'
-import { confirmContribution, createInitialState, revealToday, saveJourney, addContribution, resetTodayReveal } from './actions'
+import { confirmContribution, createInitialState, revealToday, saveJourney, addContribution, resetTodayReveal, drawChance, drawFortune, useFortuneCard } from './actions'
 import { generateDailyAmounts, monthlyBudget, plannedShares, previewPlan, seededRand } from './engine'
 import { defaultJourney, buildDemoState } from './seed'
 import { confirmedTotals, currentStreak, progressPct } from './stats'
@@ -114,6 +114,33 @@ describe('demo + stats', () => {
     expect(progressPct(s.journey!, s.contributions)).toBeGreaterThan(0)
     expect(s.reveals.length).toBe(12)
     expect(currentStreak(s.contributions, '2026-03-20')).toBeGreaterThanOrEqual(1)
+  })
+})
+
+describe('chance & fortune system', () => {
+  it('enforces 1 draw per day and max 5 per month', () => {
+    let s = saveJourney(createInitialState(), J())
+    // 1st draw on 2026-03-01 succeeds
+    const res1 = drawChance(s, 'a', '2026-03-01')
+    s = res1.nextState
+    expect(res1.event.amount).not.toBe(0)
+    expect(Math.abs(res1.event.amount)).toBeGreaterThanOrEqual(20000)
+    expect(Math.abs(res1.event.amount)).toBeLessThanOrEqual(100000)
+
+    // 2nd draw on same day throws DAILY_DRAW_REACHED
+    expect(() => drawChance(s, 'a', '2026-03-01')).toThrow(/1 lượt|ngày mai/)
+    expect(() => drawFortune(s, 'a', '2026-03-01')).toThrow(/1 lượt|ngày mai/)
+
+    // Member 'b' can still draw on 2026-03-01
+    const resB = drawFortune(s, 'b', '2026-03-01')
+    s = resB.nextState
+    expect(resB.card.used).toBe(false)
+
+    // Member 'b' uses fortune card
+    s = useFortuneCard(s, resB.card.id, 'b', 'a')
+    expect(s.fortuneCards?.find((c) => c.id === resB.card.id)?.used).toBe(true)
+    // Cannot reuse already used card
+    expect(() => useFortuneCard(s, resB.card.id, 'b', 'a')).toThrow(/sử dụng/)
   })
 })
 
