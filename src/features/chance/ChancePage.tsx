@@ -1,19 +1,23 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CheckCircle2,
+  Coins,
   History,
+  Info,
   Package,
   Sparkles,
+  TrendingUp,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Button, FadeInItem, Modal, PageHeader } from '@/components/ui'
 import { fmtDateTime, vnd } from '@/domain/format'
+import { getMonthlyAdjustments } from '@/domain/stats'
 import type { ChanceEvent, FortuneCard, MemberId } from '@/domain/types'
 import { useStore } from '@/hooks/useStore'
 
 export default function ChancePage() {
-  const { state, repo, run, myMemberId, myMember, partnerMember, celebrate, toast, today } = useStore()
+  const { state, repo, run, myMemberId, myMember, partnerMemberId, partnerMember, celebrate, toast, today } = useStore()
   const nav = useNavigate()
 
   const [activeTab, setActiveTab] = useState<'draw' | 'inventory' | 'history'>('draw')
@@ -37,9 +41,13 @@ export default function ChancePage() {
   const chanceCount = myChanceEvents.length
   const fortuneCount = myFortuneCards.length
 
-  const drawnToday =
-    (state.chanceEvents ?? []).some((e) => e.member === myMemberId && e.date === today) ||
-    (state.fortuneCards ?? []).some((c) => c.member === myMemberId && c.date === today)
+  // Rule: Only 1 person in the couple can open Chance per day!
+  const todayChance = (state.chanceEvents ?? []).find((e) => e.date === today)
+  const iOpenedChanceToday = !!todayChance && todayChance.member === myMemberId
+  const partnerOpenedChanceToday = !!todayChance && todayChance.member === partnerMemberId
+
+  // Individual daily draw limit for Fortune
+  const myFortuneToday = (state.fortuneCards ?? []).some((c) => c.member === myMemberId && c.date === today)
 
   const allMyCards = (state.fortuneCards ?? []).filter((c) => c.member === myMemberId)
   const unusedCards = allMyCards.filter((c) => !c.used)
@@ -48,10 +56,19 @@ export default function ChancePage() {
   const displayedCards =
     inventoryFilter === 'unused' ? unusedCards : inventoryFilter === 'used' ? usedCards : allMyCards
 
+  // Monthly balance adjustments
+  const monthlyAdj = getMonthlyAdjustments(state, monthKey)
+  const myAdj = monthlyAdj[myMemberId]
+  const partnerAdj = monthlyAdj[partnerMemberId]
+
   // Handle Draw Chance
   const handleDrawChance = async () => {
-    if (drawnToday) {
-      toast('Hôm nay bạn đã rút 1 lượt rồi, ngày mai quay lại nhé! ⏳')
+    if (todayChance) {
+      if (iOpenedChanceToday) {
+        toast('Hôm nay bạn đã mở Thẻ Cơ Hội rồi! 🎲')
+      } else {
+        toast(`Hôm nay ${partnerMember?.name || 'Người ấy'} đã mở Thẻ Cơ Hội rồi! (Bạn không bị mất lượt tháng)`)
+      }
       return
     }
     if (chanceCount >= 5) {
@@ -71,12 +88,8 @@ export default function ChancePage() {
         })
         setTimeout(() => {
           setRevealModal((prev) => ({ ...prev, flipped: true }))
-          celebrate(['🎲', '✨', '🪙', res.event.amount > 0 ? '🎉' : '💫'])
-          if (res.event.amount > 0) {
-            toast(`Nhận +${vnd(res.event.amount)} vào quỹ heo! 🐷`)
-          } else {
-            toast(`Trừ ${vnd(Math.abs(res.event.amount))} – Biến cố vui vẻ! 😅`)
-          }
+          celebrate(['🎲', '✨', '🪙', '🎉'])
+          toast(`Bạn nhận +${vnd(res.event.amount)}, đối xứng trừ -${vnd(res.event.amount)} cho ${partnerMember?.name}!`)
         }, 600)
       }
     } finally {
@@ -86,8 +99,8 @@ export default function ChancePage() {
 
   // Handle Draw Fortune
   const handleDrawFortune = async () => {
-    if (drawnToday) {
-      toast('Hôm nay bạn đã rút 1 lượt rồi, ngày mai quay lại nhé! ⏳')
+    if (myFortuneToday) {
+      toast('Hôm nay bạn đã rút Thẻ Khí Vận rồi, ngày mai quay lại nhé! ⏳')
       return
     }
     if (fortuneCount >= 5) {
@@ -173,21 +186,24 @@ export default function ChancePage() {
                     Tháng {monthKey.split('-')[1]}
                   </span>
                 </div>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-slate-500">
-                  {drawnToday ? (
-                    <span className="flex items-center gap-1 text-emerald-600">
-                      <CheckCircle2 size={13} className="text-emerald-500" /> Đã rút hôm nay
+                <p className="mt-0.5 text-[11px] font-bold text-slate-500">
+                  {iOpenedChanceToday ? (
+                    <span className="text-emerald-600 font-extrabold flex items-center gap-1">
+                      <CheckCircle2 size={13} /> Bạn đã mở Cơ Hội hôm nay (+{vnd(todayChance.amount)})
+                    </span>
+                  ) : partnerOpenedChanceToday ? (
+                    <span className="text-amber-700 font-extrabold flex items-center gap-1">
+                      <Info size={13} /> {partnerMember?.name} đã mở Cơ Hội (-{vnd(todayChance.amount)} đối xứng)
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 text-amber-600">
-                      <Sparkles size={13} className="text-amber-500" /> Sẵn sàng rút hôm nay!
+                    <span className="text-purple-600 font-extrabold flex items-center gap-1">
+                      <Sparkles size={13} /> Thẻ Cơ Hội hôm nay đang chờ mở!
                     </span>
                   )}
                 </p>
               </div>
             </div>
 
-            {/* Daily limit badge */}
             <div className="text-right">
               <span className="inline-block rounded-xl bg-gradient-to-r from-purple-50 to-pink-50 px-2.5 py-1 text-xs font-black text-purple-900 border border-purple-100">
                 1 ngày / 1 thẻ
@@ -229,10 +245,52 @@ export default function ChancePage() {
               </p>
             </div>
           </div>
+
+          {/* Monthly Net Impact on Final Money */}
+          <div className="mt-3 rounded-2xl bg-gradient-to-r from-indigo-50/90 via-purple-50/80 to-pink-50/90 p-3 border border-indigo-100/80">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1">
+                <Coins size={14} className="text-indigo-600" /> Tác động tiền cuối tháng {monthKey.slice(5)}:
+              </span>
+              <span className="text-[10px] font-extrabold text-indigo-600">Đối xứng đôi lứa</span>
+            </div>
+
+            <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-xl bg-white/90 p-2 border border-purple-100">
+                <p className="text-[10px] font-bold text-slate-500">Bạn ({myMember?.name}):</p>
+                <p
+                  className={`text-sm font-black tabular-nums ${
+                    myAdj.total > 0 ? 'text-emerald-600' : myAdj.total < 0 ? 'text-rose-600' : 'text-slate-600'
+                  }`}
+                >
+                  {myAdj.total > 0 ? `+${vnd(myAdj.total)}` : myAdj.total < 0 ? `-${vnd(Math.abs(myAdj.total))}` : '0đ'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white/90 p-2 border border-purple-100">
+                <p className="text-[10px] font-bold text-slate-500">Người ấy ({partnerMember?.name}):</p>
+                <p
+                  className={`text-sm font-black tabular-nums ${
+                    partnerAdj.total > 0
+                      ? 'text-emerald-600'
+                      : partnerAdj.total < 0
+                        ? 'text-rose-600'
+                        : 'text-slate-600'
+                  }`}
+                >
+                  {partnerAdj.total > 0
+                    ? `+${vnd(partnerAdj.total)}`
+                    : partnerAdj.total < 0
+                      ? `-${vnd(Math.abs(partnerAdj.total))}`
+                      : '0đ'}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </FadeInItem>
 
-      {/* 2. Mode Tabs: Rút Thẻ | Túi Khí Vận | Nhật Ký */}
+      {/* 2. Mode Tabs */}
       <div className="mt-4 flex gap-1.5 rounded-2xl bg-white/70 p-1.5 backdrop-blur-sm border border-purple-100 shadow-sm">
         <button
           type="button"
@@ -282,12 +340,12 @@ export default function ChancePage() {
               <div className="flex items-start justify-between">
                 <div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-black/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-100 backdrop-blur-sm">
-                    🎲 Biến Cố Tài Chính
+                    🎲 Cơ Hội Đôi Lứa (1 ngày / 1 người mở)
                   </span>
                   <h3 className="mt-2 text-xl font-black">Thẻ Cơ Hội</h3>
                   <p className="mt-1 text-xs font-bold leading-relaxed text-amber-100/90">
-                    Random cộng/trừ từ <span className="font-black text-white">±20.000đ – 100.000đ</span> (tiền lẻ vui nhộn).
-                    Cộng thì bỏ thêm heo, trừ thì tự phạt tình yêu!
+                    Random từ <span className="font-black text-white">20.000đ – 100.000đ</span> (tiền lẻ vui nhộn).
+                    Người mở <strong className="text-white underline">luôn nhận số dương (+)</strong>, đối xứng trừ (-) vào số tiền tháng của đối phương!
                   </p>
                 </div>
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-3xl shadow-inner backdrop-blur-md">
@@ -295,18 +353,39 @@ export default function ChancePage() {
                 </div>
               </div>
 
+              {/* Status Notice if someone opened today */}
+              {todayChance && (
+                <div className="mt-3 rounded-2xl bg-black/25 p-2.5 text-xs font-bold text-amber-100 border border-white/20">
+                  {iOpenedChanceToday ? (
+                    <p className="flex items-center gap-1 font-black text-white">
+                      ✅ Bạn đã mở hôm nay: nhận +{vnd(todayChance.amount)} (đối xứng -{vnd(todayChance.amount)} cho {partnerMember?.name}).
+                    </p>
+                  ) : (
+                    <p className="flex items-center gap-1 font-black text-amber-200">
+                      ⏳ {partnerMember?.name} đã mở hôm nay (+{vnd(todayChance.amount)} cho người ấy, -{vnd(todayChance.amount)} cho bạn). Bạn không bị mất lượt tháng!
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="mt-4 flex items-center justify-between border-t border-white/20 pt-3">
                 <span className="text-xs font-bold text-amber-100">
-                  {chanceCount >= 5 ? 'Đã dùng hết 5/5 lần' : `Còn ${5 - chanceCount} lần tháng này`}
+                  {chanceCount >= 5 ? 'Đã dùng 5/5 lần tháng' : `Còn ${5 - chanceCount} lần tháng này`}
                 </span>
                 <Button
                   variant="primary"
                   loading={drawing}
-                  disabled={drawnToday || chanceCount >= 5}
+                  disabled={Boolean(todayChance) || chanceCount >= 5}
                   onClick={handleDrawChance}
                   className="!w-auto !px-5 !py-2.5 !text-xs !font-black !bg-white !text-orange-600 !shadow-[0_4px_14px_rgba(0,0,0,0.15)] active:scale-95 disabled:opacity-50"
                 >
-                  {drawnToday ? 'Đã rút hôm nay' : chanceCount >= 5 ? 'Hết lượt tháng' : 'Bốc Thẻ Cơ Hội 🎲'}
+                  {todayChance
+                    ? iOpenedChanceToday
+                      ? 'Đã mở hôm nay'
+                      : 'Người ấy đã mở hôm nay'
+                    : chanceCount >= 5
+                      ? 'Hết lượt tháng'
+                      : 'Bốc Thẻ Cơ Hội 🎲'}
                 </Button>
               </div>
             </div>
@@ -326,7 +405,7 @@ export default function ChancePage() {
                   </span>
                   <h3 className="mt-2 text-xl font-black">Thẻ Khí Vận</h3>
                   <p className="mt-1 text-xs font-bold leading-relaxed text-purple-100/90">
-                    Thu thập thẻ phép thuật vào <span className="font-black text-white">Túi Đồ</span>: Kim Bài Miễn Tử, Đòn Bẩy x1.1 – x2.0 lên đối phương, Hoán Đổi May Mắn!
+                    Thu thập thẻ phép thuật vào <span className="font-black text-white">Túi Đồ</span>: Đòn Bẩy x1.25 – x2.0 lên đối phương, Hoán Đổi May Mắn, Đặc Quyền Vòi Vĩnh!
                   </p>
                 </div>
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-3xl shadow-inner backdrop-blur-md">
@@ -341,11 +420,11 @@ export default function ChancePage() {
                 <Button
                   variant="primary"
                   loading={drawing}
-                  disabled={drawnToday || fortuneCount >= 5}
+                  disabled={myFortuneToday || fortuneCount >= 5}
                   onClick={handleDrawFortune}
                   className="!w-auto !px-5 !py-2.5 !text-xs !font-black !bg-white !text-purple-700 !shadow-[0_4px_14px_rgba(0,0,0,0.15)] active:scale-95 disabled:opacity-50"
                 >
-                  {drawnToday ? 'Đã rút hôm nay' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Bốc Thẻ Khí Vận 🔮'}
+                  {myFortuneToday ? 'Đã rút hôm nay' : fortuneCount >= 5 ? 'Hết lượt tháng' : 'Bốc Thẻ Khí Vận 🔮'}
                 </Button>
               </div>
             </div>
@@ -357,9 +436,9 @@ export default function ChancePage() {
               <span>💡</span> Quy tắc Cơ Hội & Khí Vận:
             </p>
             <ul className="mt-1.5 list-disc pl-4 space-y-1 text-[11.5px] font-bold text-slate-600">
-              <li>Mỗi ngày mỗi người chỉ được chọn rút <strong>1 lần duy nhất</strong>.</li>
-              <li>Mỗi tháng tối đa 5 Thẻ Cơ Hội và 5 Thẻ Khí Vận (tự động làm mới ngày 1 hàng tháng).</li>
-              <li>Thẻ Khí Vận sẽ được cất vào <strong>Túi đồ</strong>, bạn có thể bấm dùng bất cứ lúc nào!</li>
+              <li><strong>Thẻ Cơ Hội:</strong> Trong ngày chỉ 1 người được mở. Ai mở trước sẽ nhận số dương (+), đối phương nhận đối xứng trừ (-). Người chưa mở không bị mất lượt tháng!</li>
+              <li><strong>Thẻ Khí Vận:</strong> Mỗi người tự do rút 1 thẻ/ngày để cất vào <strong>Túi đồ</strong>, kích hoạt lên người yêu bất cứ lúc nào!</li>
+              <li>Mỗi tháng tối đa 5 Thẻ Cơ Hội và 5 Thẻ Khí Vận cho mỗi người (tự động làm mới ngày 1 hàng tháng).</li>
             </ul>
           </div>
         </div>
@@ -464,7 +543,7 @@ export default function ChancePage() {
         </div>
       )}
 
-      {/* 5. Tab Nhật Ký Vận May (History) */}
+      {/* 5. Tab Nhật Ký (History) */}
       {activeTab === 'history' && (
         <div className="mt-4 space-y-3">
           <h4 className="text-xs font-black uppercase tracking-wider text-purple-900 flex items-center gap-1">
@@ -477,13 +556,13 @@ export default function ChancePage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {/* Combine and sort all events */}
               {[
                 ...allChanceEvents.map((e) => ({
                   type: 'chance' as const,
                   id: e.id,
                   at: e.createdAt,
                   member: e.member,
+                  partner: e.partner,
                   title: e.title,
                   desc: e.description,
                   amount: e.amount,
@@ -514,7 +593,7 @@ export default function ChancePage() {
                           <p className="text-xs font-black text-[#1e1b4b]">
                             {m?.name}{' '}
                             <span className="font-bold text-slate-500">
-                              {item.type === 'chance' ? 'bốc Cơ Hội:' : 'nhận Khí Vận:'}
+                              {item.type === 'chance' ? 'mở Cơ Hội:' : 'nhận Khí Vận:'}
                             </span>{' '}
                             {item.title}
                           </p>
@@ -524,13 +603,14 @@ export default function ChancePage() {
                       </div>
 
                       {item.type === 'chance' && item.amount !== undefined && (
-                        <span
-                          className={`shrink-0 text-xs font-black tabular-nums ${
-                            item.amount > 0 ? 'text-emerald-600' : 'text-rose-600'
-                          }`}
-                        >
-                          {item.amount > 0 ? `+${vnd(item.amount)}` : `-${vnd(Math.abs(item.amount))}`}
-                        </span>
+                        <div className="text-right">
+                          <span className="block text-xs font-black text-emerald-600 tabular-nums">
+                            +{vnd(item.amount)}
+                          </span>
+                          <span className="block text-[9.5px] font-bold text-rose-500 tabular-nums">
+                            -{vnd(item.amount)} đối xứng
+                          </span>
+                        </div>
                       )}
 
                       {item.type === 'fortune' && (
@@ -567,7 +647,7 @@ export default function ChancePage() {
                   animate={{ rotateY: revealModal.flipped ? 180 : 0 }}
                   transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  {/* CARD BACK (Mystery side) */}
+                  {/* CARD BACK */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center rounded-[32px] border-4 border-white/80 bg-gradient-to-tr from-[#3b0764] via-[#701a75] to-[#f43f5e] p-6 text-center text-white [backface-visibility:hidden]">
                     <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white/20 text-5xl shadow-inner backdrop-blur-md">
                       ✨
@@ -582,13 +662,11 @@ export default function ChancePage() {
                     </div>
                   </div>
 
-                  {/* CARD FRONT (Revealed side) */}
+                  {/* CARD FRONT */}
                   <div
                     className={`absolute inset-0 flex flex-col items-center justify-between rounded-[32px] border-4 border-white p-6 text-center text-white [backface-visibility:hidden] [transform:rotateY(180deg)] ${
                       revealModal.type === 'chance'
-                        ? revealModal.chance && revealModal.chance.amount > 0
-                          ? 'bg-gradient-to-b from-emerald-600 via-teal-600 to-emerald-800'
-                          : 'bg-gradient-to-b from-rose-600 via-orange-600 to-amber-700'
+                        ? 'bg-gradient-to-b from-emerald-600 via-teal-600 to-emerald-800'
                         : 'bg-gradient-to-b from-indigo-700 via-purple-700 to-pink-600'
                     }`}
                   >
@@ -600,29 +678,24 @@ export default function ChancePage() {
 
                     {revealModal.type === 'chance' && revealModal.chance && (
                       <div className="my-auto">
-                        <div className="text-4xl">
-                          {revealModal.chance.amount > 0 ? '🪙' : '💸'}
-                        </div>
-                        <h2 className="mt-2 text-3xl font-black tracking-tight tabular-nums">
-                          {revealModal.chance.amount > 0
-                            ? `+${vnd(revealModal.chance.amount)}`
-                            : `-${vnd(Math.abs(revealModal.chance.amount))}`}
+                        <div className="text-4xl">🪙</div>
+                        <h2 className="mt-2 text-3xl font-black tracking-tight tabular-nums text-white">
+                          +{vnd(revealModal.chance.amount)}
                         </h2>
                         <h4 className="mt-2 text-base font-black text-white">
                           {revealModal.chance.title}
                         </h4>
-                        <p className="mt-1.5 text-xs font-bold text-white/90">
+                        <p className="mt-1 text-xs font-bold text-white/90">
                           {revealModal.chance.description}
                         </p>
-                        {revealModal.chance.amount > 0 ? (
-                          <div className="mt-3 inline-block rounded-full bg-white/25 px-3 py-1 text-[11px] font-black text-emerald-100">
-                            🎉 Đã tự động cộng vào quỹ heo!
-                          </div>
-                        ) : (
-                          <div className="mt-3 inline-block rounded-full bg-black/25 px-3 py-1 text-[11px] font-black text-rose-100">
-                            😅 Biến cố vui vẻ hôm nay!
-                          </div>
-                        )}
+                        <div className="mt-3.5 space-y-1 rounded-2xl bg-black/25 p-3 text-[11.5px] font-bold text-white border border-white/20">
+                          <p className="font-black text-amber-200">
+                            🎉 Bạn nhận: +{vnd(revealModal.chance.amount)}
+                          </p>
+                          <p className="text-white/80">
+                            Đối xứng trừ -{vnd(revealModal.chance.amount)} vào tiền tháng của {partnerMember?.name}!
+                          </p>
+                        </div>
                       </div>
                     )}
 

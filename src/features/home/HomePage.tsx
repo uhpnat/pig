@@ -7,7 +7,7 @@ import { FinalGoalStage } from '@/components/pig/FinalGoalStage'
 import { MonthlyJarStage } from '@/components/pig/MonthlyJarStage'
 import { Avatar, FadeInItem } from '@/components/ui'
 import { daysInMonth, diffDays, pct } from '@/domain/format'
-import { actualShares, confirmedTotals } from '@/domain/stats'
+import { actualShares, confirmedTotals, getMonthlyAdjustments } from '@/domain/stats'
 import type { Contribution } from '@/domain/types'
 import { useConfirmContribution } from '@/hooks/useConfirmContribution'
 import { useCountdown } from '@/hooks/useCountdown'
@@ -121,13 +121,16 @@ export default function HomePage() {
     (!myDailyBy.includes(myMemberId) ||
       (partnerDailyBy.includes(partnerMemberId) && !partnerDailyBy.includes(myMemberId)))
 
-  // Monthly metrics
+  // Monthly metrics (including Chance & Fortune monthly balance impact)
+  const adj = getMonthlyAdjustments(state, selectedMonthKey)
   const monthContribs = state.contributions.filter(
     (c) => c.status === 'confirmed' && c.date.startsWith(selectedMonthKey),
   )
-  const monthSaved = monthContribs.reduce((sum, c) => sum + c.amount, 0)
-  const monthA = monthContribs.filter((c) => c.member === 'a').reduce((sum, c) => sum + c.amount, 0)
-  const monthB = monthContribs.filter((c) => c.member === 'b').reduce((sum, c) => sum + c.amount, 0)
+  const baseMonthA = monthContribs.filter((c) => c.member === 'a').reduce((sum, c) => sum + c.amount, 0)
+  const baseMonthB = monthContribs.filter((c) => c.member === 'b').reduce((sum, c) => sum + c.amount, 0)
+  const monthA = Math.max(0, baseMonthA + adj.a.total)
+  const monthB = Math.max(0, baseMonthB + adj.b.total)
+  const monthSaved = monthA + monthB
   const monthShareA = monthSaved > 0 ? (monthA / monthSaved) * 100 : 0
   const monthShareB = monthSaved > 0 ? (monthB / monthSaved) * 100 : 0
 
@@ -166,6 +169,8 @@ export default function HomePage() {
   const activePctFemale = isBMale ? activeShareA : activeShareB
   const activeMoneyMale = isBMale ? activeAmountB : activeAmountA
   const activeMoneyFemale = isBMale ? activeAmountA : activeAmountB
+  const adjMale = isBMale ? adj.b.total : adj.a.total
+  const adjFemale = isBMale ? adj.a.total : adj.b.total
 
   const isMyMale = myMember?.gender === 'male'
 
@@ -372,6 +377,8 @@ export default function HomePage() {
                 pctFemale={activePctFemale}
                 moneyMale={activeMoneyMale}
                 moneyFemale={activeMoneyFemale}
+                adjMale={adjMale}
+                adjFemale={adjFemale}
                 onSelectMonth={setSelectedMonthKey}
                 onOpenHistory={() => setMonthListModalOpen(true)}
               />

@@ -2,7 +2,7 @@
 import { confirmContribution, createInitialState, revealToday, saveJourney, addContribution, resetTodayReveal, drawChance, drawFortune, useFortuneCard } from './actions'
 import { generateDailyAmounts, monthlyBudget, plannedShares, previewPlan, seededRand } from './engine'
 import { defaultJourney, buildDemoState } from './seed'
-import { confirmedTotals, currentStreak, progressPct } from './stats'
+import { confirmedTotals, currentStreak, progressPct, getMonthlyAdjustments } from './stats'
 import { addDays } from './format'
 
 const J = () => ({ ...defaultJourney('2026-03-01'), setupDone: true })
@@ -118,29 +118,39 @@ describe('demo + stats', () => {
 })
 
 describe('chance & fortune system', () => {
-  it('enforces 1 draw per day and max 5 per month', () => {
+  it('enforces 1 chance per couple per day, opener always positive with symmetrical partner impact, and max 5 per month', () => {
     let s = saveJourney(createInitialState(), J())
-    // 1st draw on 2026-03-01 succeeds
+    // 1st draw on 2026-03-01 by member 'a' succeeds
     const res1 = drawChance(s, 'a', '2026-03-01')
     s = res1.nextState
-    expect(res1.event.amount).not.toBe(0)
-    expect(Math.abs(res1.event.amount)).toBeGreaterThanOrEqual(20000)
-    expect(Math.abs(res1.event.amount)).toBeLessThanOrEqual(100000)
+    expect(res1.event.amount).toBeGreaterThan(0) // Opener is ALWAYS positive!
+    expect(res1.event.amount).toBeGreaterThanOrEqual(20000)
+    expect(res1.event.amount).toBeLessThanOrEqual(100000)
+    expect(res1.event.partner).toBe('b')
 
-    // 2nd draw on same day throws DAILY_DRAW_REACHED
-    expect(() => drawChance(s, 'a', '2026-03-01')).toThrow(/1 lượt|ngày mai/)
-    expect(() => drawFortune(s, 'a', '2026-03-01')).toThrow(/1 lượt|ngày mai/)
+    // 2nd draw by member 'a' on same day throws DAILY_DRAW_REACHED
+    expect(() => drawChance(s, 'a', '2026-03-01')).toThrow(/Hôm nay bạn đã mở/)
 
-    // Member 'b' can still draw on 2026-03-01
+    // Member 'b' trying to draw Chance on same day is blocked (only 1 person in couple per day), but does NOT lose quota!
+    expect(() => drawChance(s, 'b', '2026-03-01')).toThrow(/đã mở Thẻ Cơ Hội/)
+
+    // Symmetrical monthly adjustments: opener 'a' has +amount, partner 'b' has -amount
+    const adj = getMonthlyAdjustments(s, '2026-03')
+    expect(adj.a.chanceNet).toBe(res1.event.amount)
+    expect(adj.b.chanceNet).toBe(-res1.event.amount)
+    expect(adj.a.chanceNet + adj.b.chanceNet).toBe(0) // Perfectly symmetrical!
+
+    // Member 'b' CAN still draw Fortune on 2026-03-01
     const resB = drawFortune(s, 'b', '2026-03-01')
     s = resB.nextState
     expect(resB.card.used).toBe(false)
+    expect(resB.card.effect).not.toBe('penalty_shield') // Shield removed!
 
     // Member 'b' uses fortune card
-    s = useFortuneCard(s, resB.card.id, 'b', 'a')
+    s = useFortuneCard(s, resB.card.id, 'b', 'a', '2026-03-01')
     expect(s.fortuneCards?.find((c) => c.id === resB.card.id)?.used).toBe(true)
     // Cannot reuse already used card
-    expect(() => useFortuneCard(s, resB.card.id, 'b', 'a')).toThrow(/sử dụng/)
+    expect(() => useFortuneCard(s, resB.card.id, 'b', 'a', '2026-03-01')).toThrow(/sử dụng/)
   })
 })
 

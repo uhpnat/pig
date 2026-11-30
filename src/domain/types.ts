@@ -158,15 +158,16 @@ export interface DraftSetup {
 
 export interface ChanceEvent {
   id: string
-  member: MemberId
+  member: MemberId // The opener (always receives +amount)
+  partner: MemberId // The other partner (symmetrically receives -amount)
   date: string // YYYY-MM-DD
-  amount: number // +- 20,000 to 100,000 unrounded (e.g. +36500, -42200)
+  amount: number // Positive unrounded amount (20,000 to 100,000), e.g. 43,600
   title: string
   description: string
   createdAt: string
 }
 
-export type FortuneEffect = 'penalty_shield' | 'multiplier' | 'swap' | 'sweet_reward'
+export type FortuneEffect = 'multiplier' | 'swap' | 'sweet_reward'
 
 export interface FortuneCard {
   id: string
@@ -181,6 +182,7 @@ export interface FortuneCard {
   used: boolean
   usedAt?: string
   usedOn?: MemberId
+  appliedBonus?: number
 }
 
 export interface AppState {
@@ -213,6 +215,7 @@ export type DomainErrorCode =
   | 'CHANCE_LIMIT_REACHED'
   | 'FORTUNE_LIMIT_REACHED'
   | 'DAILY_DRAW_REACHED'
+  | 'COUPLE_CHANCE_ALREADY_DRAWN_TODAY'
 
 export class DomainError extends Error {
   code: DomainErrorCode

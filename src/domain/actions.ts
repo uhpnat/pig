@@ -478,17 +478,6 @@ const CHANCE_POSITIVE_SCENARIOS = [
   { title: 'Heo đất nhả lộc', desc: 'Chăm heo béo tốt, hôm nay heo nhả lộc may mắn cho hai bạn!' },
 ]
 
-const CHANCE_NEGATIVE_SCENARIOS = [
-  { title: 'Cơn lốc bánh tráng trộn', desc: 'Chiều mát thèm ăn vặt, rủ nhau ăn sập tiệm bánh tráng!' },
-  { title: 'Topping trà sữa quá tay', desc: 'Trót lỡ gọi 5 loại thạch trân châu phô mai béo ngậy!' },
-  { title: 'Quên gạt chân chống', desc: 'Bị nhắc nhở lém lỉnh, tự giác nộp phạt vui vẻ!' },
-  { title: 'Bảo dưỡng tình yêu', desc: 'Xe dính đinh mini trên đường đi dạo mát hóng gió!' },
-  { title: 'Shopee sale nửa đêm', desc: 'Lỡ tay chốt đơn lúc 0h, ví tiền hao hụt nhẹ một chút!' },
-  { title: 'Mê ăn khuya xúc xích', desc: 'Đêm đói bụng rủ người yêu húp mì tôm xúc xích nóng hổi!' },
-  { title: 'Tự phạt lười biếng', desc: 'Hẹn nhau dậy sớm chạy bộ mà ngủ nướng khò khò!' },
-  { title: 'Cà phê cà pháo', desc: 'Tấp vào quán cà phê view đẹp ngồi tâm sự tốn kém chút đỉnh!' },
-]
-
 export function drawChance(
   state: AppState,
   member: MemberId,
@@ -498,30 +487,38 @@ export function drawChance(
   const s = clone(state)
   const j = requireJourney(s)
   const monthKey = today.slice(0, 7)
+  const partnerId: MemberId = member === 'a' ? 'b' : 'a'
+  const partnerName = j.members[partnerId]?.name ?? 'Người ấy'
+
+  // Rule: Only 1 person in the couple can open Chance per day!
+  const todayChance = (s.chanceEvents ?? []).find((e) => e.date === today)
+  if (todayChance) {
+    if (todayChance.member === member) {
+      throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã mở Thẻ Cơ Hội rồi!')
+    } else {
+      throw new DomainError(
+        'COUPLE_CHANCE_ALREADY_DRAWN_TODAY',
+        `Hôm nay ${partnerName} đã mở Thẻ Cơ Hội rồi! Mỗi ngày chỉ 1 người được mở thôi (bạn không bị mất lượt tháng).`,
+      )
+    }
+  }
+
+  // Monthly quota check: Max 5 chances per month for `member`
   const monthlyCount = (s.chanceEvents ?? []).filter((e) => e.member === member && e.date.startsWith(monthKey)).length
   if (monthlyCount >= 5) {
     throw new DomainError('CHANCE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Cơ Hội của tháng này rồi!')
   }
 
-  const drawnToday =
-    (s.chanceEvents ?? []).some((e) => e.member === member && e.date === today) ||
-    (s.fortuneCards ?? []).some((c) => c.member === member && c.date === today)
-  if (drawnToday) {
-    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã rút 1 lượt rồi, hãy quay lại vào ngày mai nhé!')
-  }
-
-  // Random +- from 20,000 to 100,000 unrounded (step of 100đ for authentic currency feel)
-  const isPositive = Math.random() < 0.6
+  // Random positive amount from 20,000 to 100,000 unrounded (step of 100đ). Opener ALWAYS positive!
   const rawAbs = Math.floor(20000 + Math.random() * 80000)
-  const unroundedAmount = Math.round(rawAbs / 100) * 100
-  const amount = isPositive ? unroundedAmount : -unroundedAmount
+  const amount = Math.round(rawAbs / 100) * 100
 
-  const pool = isPositive ? CHANCE_POSITIVE_SCENARIOS : CHANCE_NEGATIVE_SCENARIOS
-  const scenario = pool[Math.floor(Math.random() * pool.length)]
+  const scenario = CHANCE_POSITIVE_SCENARIOS[Math.floor(Math.random() * CHANCE_POSITIVE_SCENARIOS.length)]
 
   const event: ChanceEvent = {
     id: uid('chn'),
-    member,
+    member, // Opener gets +amount
+    partner: partnerId, // Partner symmetrically receives -amount
     date: today,
     amount,
     title: scenario.title,
@@ -531,38 +528,21 @@ export function drawChance(
 
   s.chanceEvents = [event, ...(s.chanceEvents ?? [])].slice(0, 80)
 
-  // If positive amount, automatically record as a bonus contribution to the piggy bank!
-  if (amount > 0) {
-    s.contributions.unshift({
-      id: uid('ct_chn'),
-      member,
-      revealId: null,
-      amount,
-      date: today,
-      status: 'confirmed',
-      notes: `🎲 Cơ Hội: ${scenario.title}`,
-      createdAt: now,
-      confirmedAt: now,
-      confirmedBy: ['a', 'b'],
-    })
-  }
-
   const memberName = j.members[member].name
-  const signStr = amount > 0 ? `+${vnd(amount)}` : `-${vnd(Math.abs(amount))}`
 
   pushActivity(s, {
     at: now,
     type: 'system',
-    title: `🎲 ${memberName} bốc Thẻ Cơ Hội: ${signStr}`,
-    description: `${scenario.title} – ${scenario.desc}`,
+    title: `🎲 ${memberName} mở Thẻ Cơ Hội: +${vnd(amount)}`,
+    description: `${scenario.title} · Đối xứng -${vnd(amount)} cho ${partnerName}`,
     status: 'done',
   })
 
   pushNotification(
     s,
     'milestone',
-    `🎲 ${memberName} vừa bốc Thẻ Cơ Hội!`,
-    `${signStr}: ${scenario.title} – ${scenario.desc}`,
+    `🎲 ${memberName} vừa mở Thẻ Cơ Hội!`,
+    `${memberName} nhận +${vnd(amount)} (${scenario.title}), đối xứng trừ -${vnd(amount)} cho bạn trong tháng!`,
     now,
     member,
   )
@@ -578,30 +558,31 @@ const FORTUNE_CARD_TEMPLATES: {
   multiplier?: number
 }[] = [
   {
-    effect: 'penalty_shield',
-    name: '🛡️ Kim Bài Miễn Tử',
-    description: 'Miễn nộp phạt khi lỡ quên góp tiền trong ngày hoặc xóa 1 lần trễ hạn!',
-    icon: '🛡️',
-  },
-  {
     effect: 'multiplier',
     multiplier: 1.25,
     name: '⚡ Đòn Bẩy x1.25',
-    description: 'Kích hoạt nhân 1.25 lần lượt đóng tiền của đối phương (hoặc bản thân)!',
+    description: 'Kích hoạt nhân 1.25 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
     icon: '⚡',
   },
   {
     effect: 'multiplier',
     multiplier: 1.5,
     name: '🔥 Đòn Bẩy x1.5',
-    description: 'Kích hoạt nhân 1.5 lần lượt đóng tiền của đối phương (hoặc bản thân)!',
+    description: 'Kích hoạt nhân 1.5 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
     icon: '🔥',
+  },
+  {
+    effect: 'multiplier',
+    multiplier: 1.8,
+    name: '🚀 Đòn Bẩy x1.8',
+    description: 'Kích hoạt nhân 1.8 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
+    icon: '🚀',
   },
   {
     effect: 'multiplier',
     multiplier: 2.0,
     name: '🌟 Đòn Bẩy x2.0',
-    description: 'Cực phẩm! Kích hoạt nhân đôi số tiền đóng của người ấy hoặc chính mình!',
+    description: 'Cực phẩm! Kích hoạt nhân đôi (x2) tiền đóng trong ngày của người ấy hoặc chính mình!',
     icon: '🌟',
   },
   {
@@ -632,11 +613,9 @@ export function drawFortune(
     throw new DomainError('FORTUNE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Khí Vận của tháng này rồi!')
   }
 
-  const drawnToday =
-    (s.chanceEvents ?? []).some((e) => e.member === member && e.date === today) ||
-    (s.fortuneCards ?? []).some((c) => c.member === member && c.date === today)
+  const drawnToday = (s.fortuneCards ?? []).some((c) => c.member === member && c.date === today)
   if (drawnToday) {
-    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã rút 1 lượt rồi, hãy quay lại vào ngày mai nhé!')
+    throw new DomainError('DAILY_DRAW_REACHED', 'Hôm nay bạn đã rút Thẻ Khí Vận rồi, hãy quay lại vào ngày mai nhé!')
   }
 
   const template = FORTUNE_CARD_TEMPLATES[Math.floor(Math.random() * FORTUNE_CARD_TEMPLATES.length)]
@@ -681,6 +660,7 @@ export function useFortuneCard(
   cardId: string,
   member: MemberId,
   targetMember: MemberId,
+  today: string,
   now = new Date().toISOString(),
 ): AppState {
   const s = clone(state)
@@ -696,11 +676,21 @@ export function useFortuneCard(
   const memberName = j.members[member].name
   const targetName = j.members[targetMember].name
 
+  let bonusDesc = ''
+  if (card.effect === 'multiplier') {
+    const mult = card.multiplier || 1.25
+    const todayReveal = s.reveals.find((r) => r.date === today)
+    const baseAmount = todayReveal?.amounts[targetMember] || Math.round(j.goal / (j.months * 30 * 2)) || 50000
+    const bonus = Math.round(baseAmount * (mult - 1))
+    card.appliedBonus = bonus
+    bonusDesc = ` (cộng thêm +${vnd(bonus)} vào thành tích tiết kiệm tháng của ${targetName})`
+  }
+
   pushActivity(s, {
     at: now,
     type: 'system',
     title: `⚡ ${memberName} kích hoạt ${card.name}`,
-    description: `Áp dụng lên ${targetName}: ${card.description}`,
+    description: `Áp dụng lên ${targetName}: ${card.description}${bonusDesc}`,
     status: 'done',
   })
 
@@ -708,7 +698,7 @@ export function useFortuneCard(
     s,
     'challenge',
     `⚡ ${memberName} kích hoạt ${card.name}!`,
-    `Tác dụng lên ${targetName}: ${card.description}`,
+    `Tác dụng lên ${targetName}: ${card.description}${bonusDesc}`,
     now,
     member,
   )

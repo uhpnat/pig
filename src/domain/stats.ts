@@ -125,3 +125,72 @@ export function cumulativeSeries(cs: Contribution[]): { label: string; total: nu
 export function sumBetween(cs: Contribution[], from: string, to: string): number {
   return cs.filter((c) => c.status === 'confirmed' && c.date >= from && c.date <= to).reduce((s, c) => s + c.amount, 0)
 }
+
+export interface MonthlyAdjustmentItem {
+  date: string
+  type: 'chance' | 'fortune'
+  title: string
+  amount: number
+}
+
+export interface MonthlyAdjustments {
+  a: { chanceNet: number; fortuneBonus: number; total: number; items: MonthlyAdjustmentItem[] }
+  b: { chanceNet: number; fortuneBonus: number; total: number; items: MonthlyAdjustmentItem[] }
+}
+
+export function getMonthlyAdjustments(
+  state: { chanceEvents?: import('./types').ChanceEvent[]; fortuneCards?: import('./types').FortuneCard[] },
+  monthKey: string,
+): MonthlyAdjustments {
+  const result: MonthlyAdjustments = {
+    a: { chanceNet: 0, fortuneBonus: 0, total: 0, items: [] },
+    b: { chanceNet: 0, fortuneBonus: 0, total: 0, items: [] },
+  }
+
+  // 1. Chance Events: Opener gets +amount, Partner gets -amount (symmetrical)
+  for (const c of state.chanceEvents ?? []) {
+    if (c.date.startsWith(monthKey)) {
+      const opener = c.member
+      const partner = c.partner || (opener === 'a' ? 'b' : 'a')
+      const amt = c.amount
+
+      result[opener].chanceNet += amt
+      result[opener].items.push({
+        date: c.date,
+        type: 'chance',
+        title: `🎲 ${c.title}`,
+        amount: amt,
+      })
+
+      result[partner].chanceNet -= amt
+      result[partner].items.push({
+        date: c.date,
+        type: 'chance',
+        title: `🎲 Đối xứng qua người yêu`,
+        amount: -amt,
+      })
+    }
+  }
+
+  // 2. Fortune Cards: Multiplier bonuses
+  for (const f of state.fortuneCards ?? []) {
+    if (f.used && f.usedAt && f.usedAt.startsWith(monthKey) && f.effect === 'multiplier') {
+      const target = f.usedOn || f.member
+      const bonus = f.appliedBonus || 0
+      if (bonus > 0) {
+        result[target].fortuneBonus += bonus
+        result[target].items.push({
+          date: f.date,
+          type: 'fortune',
+          title: `⚡ Khí Vận: ${f.name}`,
+          amount: bonus,
+        })
+      }
+    }
+  }
+
+  result.a.total = result.a.chanceNet + result.a.fortuneBonus
+  result.b.total = result.b.chanceNet + result.b.fortuneBonus
+
+  return result
+}

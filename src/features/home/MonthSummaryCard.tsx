@@ -15,6 +15,8 @@ interface MonthSummaryCardProps {
   pctFemale: number
   moneyMale: number
   moneyFemale: number
+  adjMale?: number
+  adjFemale?: number
   onSelectMonth: (ym: string) => void
   onOpenHistory: () => void
 }
@@ -30,6 +32,8 @@ export function MonthSummaryCard({
   pctFemale,
   moneyMale,
   moneyFemale,
+  adjMale,
+  adjFemale,
   onSelectMonth,
   onOpenHistory,
 }: MonthSummaryCardProps) {
@@ -100,6 +104,15 @@ export function MonthSummaryCard({
           👧 {memberFemale.name}: {vnd(moneyFemale)} ({pctFemale.toFixed(0)}%)
         </span>
       </div>
+      {(adjMale || adjFemale) ? (
+        <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-purple-700">
+          <span>🔮 Biến động vận may:</span>
+          <span>
+            {memberMale.name}: {adjMale && adjMale > 0 ? `+${vnd(adjMale)}` : adjMale ? `-${vnd(Math.abs(adjMale))}` : '0đ'} ·{' '}
+            {memberFemale.name}: {adjFemale && adjFemale > 0 ? `+${vnd(adjFemale)}` : adjFemale ? `-${vnd(Math.abs(adjFemale))}` : '0đ'}
+          </span>
+        </div>
+      ) : null}
       <MemberSplitBar
         pctMale={pctMale}
         pctFemale={pctFemale}

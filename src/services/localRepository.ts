@@ -667,7 +667,7 @@ export class LocalRepository implements Repository {
     member: Parameters<Repository['useFortuneCard']>[1],
     targetMember: Parameters<Repository['useFortuneCard']>[2],
   ) {
-    return this.mutate((s) => A.useFortuneCard(s, cardId, member, targetMember), member)
+    return this.mutate((s) => A.useFortuneCard(s, cardId, member, targetMember, todayIn(s.journey?.timezone)), member)
   }
   sendChatMessage(sender: Parameters<Repository['sendChatMessage']>[0], text: string) {
     return this.mutate((s) => A.sendChatMessage(s, sender, text), sender)
