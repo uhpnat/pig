@@ -79,6 +79,8 @@ export interface Reveal {
   amounts: Record<MemberId, number>
   metadata: RevealMetadata
   createdAt: string
+  /** Latest in-place change (e.g. redistributing today's amount with a Chance card). */
+  updatedAt?: string
 }
 
 export type ContributionStatus = 'pending' | 'confirmed' | 'voided'
@@ -161,10 +163,12 @@ export interface DraftSetup {
 
 export interface ChanceEvent {
   id: string
-  member: MemberId // The opener (always receives +amount)
-  partner: MemberId // The other partner (symmetrically receives -amount)
+  member: MemberId // The opener
+  partner: MemberId // The other partner
   date: string // YYYY-MM-DD
-  amount: number // Positive unrounded amount (20,000 to 100,000), e.g. 43,600
+  amount: number // Transfer amount (positive value), e.g. 43,600
+  /** Older events omitted this and transferred partner → opener. */
+  transfer?: 'opener_to_partner' | 'partner_to_opener'
   title: string
   description: string
   createdAt: string

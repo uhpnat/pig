@@ -147,27 +147,30 @@ export function getMonthlyAdjustments(
     b: { chanceNet: 0, fortuneBonus: 0, total: 0, items: [] },
   }
 
-  // 1. Chance Events: Opener gets +amount, Partner gets -amount (symmetrical)
+  // Older events (without transfer) moved partner → opener. New cards move
+  // opener → partner, matching the amounts embedded in the daily reveal.
   for (const c of state.chanceEvents ?? []) {
     if (c.date.startsWith(monthKey)) {
       const opener = c.member
       const partner = c.partner || (opener === 'a' ? 'b' : 'a')
       const amt = c.amount
 
-      result[opener].chanceNet += amt
+      const openerDelta = c.transfer === 'opener_to_partner' ? -amt : amt
+      const partnerDelta = -openerDelta
+      result[opener].chanceNet += openerDelta
       result[opener].items.push({
         date: c.date,
         type: 'chance',
         title: `🎲 ${c.title}`,
-        amount: amt,
+        amount: openerDelta,
       })
 
-      result[partner].chanceNet -= amt
+      result[partner].chanceNet += partnerDelta
       result[partner].items.push({
         date: c.date,
         type: 'chance',
         title: `🎲 Đối xứng qua người yêu`,
-        amount: -amt,
+        amount: partnerDelta,
       })
     }
   }

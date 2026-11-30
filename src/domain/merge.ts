@@ -92,11 +92,14 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
       }
     : null
 
-  // 1. Merge daily reveals by date (EARLIEST createdAt wins: 1 day only allows 1 random roll, locked by the first person who rolled!)
+  // 1. Merge daily reveals by date. The first roll remains canonical, but edits
+  // to that same reveal (e.g. Chance transfers) use the latest updatedAt.
   const revealByDate = new Map<string, Reveal>()
   for (const r of [...remote.reveals, ...local.reveals]) {
     const prev = revealByDate.get(r.date)
-    if (!prev || r.createdAt <= prev.createdAt) {
+    const sameRoll = prev?.id === r.id
+    const replaceSameRoll = sameRoll && (r.updatedAt || r.createdAt) >= (prev?.updatedAt || prev?.createdAt || '')
+    if (!prev || r.createdAt < prev.createdAt || (r.createdAt === prev.createdAt && (sameRoll ? replaceSameRoll : true))) {
       revealByDate.set(r.date, r)
     }
   }

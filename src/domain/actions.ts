@@ -539,16 +539,16 @@ export function drawChance(
   const openerContribution = s.contributions.find((item) => item.revealId === reveal.id && item.member === member)!
   const partnerContribution = s.contributions.find((item) => item.revealId === reveal.id && item.member === partnerId)!
 
-  // The event redistributes today's still-pending randomized deposits without
-  // changing the couple's combined amount. The transfer cannot exceed the
-  // partner's amount, so a contribution can never become negative.
+  // The opener transfers part of their randomized deposit to their partner.
+  // Cap it at the opener's contribution so the amount cannot become negative.
   const rawAbs = Math.floor(20000 + Math.random() * 80000)
   const requestedAmount = Math.round(rawAbs / 100) * 100
-  const amount = Math.min(requestedAmount, partnerContribution.amount)
-  reveal.amounts[member] += amount
-  reveal.amounts[partnerId] -= amount
-  openerContribution.amount += amount
-  partnerContribution.amount -= amount
+  const amount = Math.min(requestedAmount, openerContribution.amount)
+  reveal.amounts[member] -= amount
+  reveal.amounts[partnerId] += amount
+  reveal.updatedAt = now
+  openerContribution.amount -= amount
+  partnerContribution.amount += amount
 
   // The amount changed, so any earlier 1/2 approval must be repeated against
   // the updated daily amounts.
@@ -563,10 +563,11 @@ export function drawChance(
 
   const event: ChanceEvent = {
     id: uid('chn'),
-    member, // Opener gets +amount
-    partner: partnerId, // Partner symmetrically receives -amount
+    member, // Opener transfers the amount
+    partner: partnerId, // Partner receives it
     date: today,
     amount,
+    transfer: 'opener_to_partner',
     title: scenario.title,
     description: scenario.desc,
     createdAt: now,
@@ -579,8 +580,8 @@ export function drawChance(
   pushActivity(s, {
     at: now,
     type: 'system',
-    title: `🎲 ${memberName} mở Thẻ Cơ Hội: +${vnd(amount)}`,
-    description: `${scenario.title} · Số góp hôm nay được điều chỉnh: +${vnd(amount)} cho ${memberName}, -${vnd(amount)} cho ${partnerName}. Cả hai cần xác nhận lại 2/2.`,
+    title: `🎲 ${memberName} mở Thẻ Cơ Hội: chuyển ${vnd(amount)} cho ${partnerName}`,
+    description: `${scenario.title} · Số góp hôm nay được điều chỉnh: -${vnd(amount)} của ${memberName}, +${vnd(amount)} cho ${partnerName}. Cả hai cần xác nhận lại 2/2.`,
     status: 'done',
   })
 
@@ -588,7 +589,7 @@ export function drawChance(
     s,
     'milestone',
     `${memberName} mở thẻ cơ hội`,
-    `Số góp hôm nay: +${vnd(amount)} cho ${memberName}, -${vnd(amount)} cho ${partnerName}. Hai khoản cần xác nhận lại 2/2.`,
+    `Số góp hôm nay: -${vnd(amount)} của ${memberName}, +${vnd(amount)} cho ${partnerName}. Hai khoản cần xác nhận lại 2/2.`,
     now,
     member,
     'all',

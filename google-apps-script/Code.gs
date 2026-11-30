@@ -115,7 +115,12 @@ function mergeAppState(existing, incoming, tableMessages) {
   (existing.reveals || []).concat(incoming.reveals || []).forEach(function(r) {
     if (!r || !r.date) return;
     var prev = revByDate[r.date];
-    if (!prev || String(r.createdAt) <= String(prev.createdAt)) {
+    var createdAt = String(r.createdAt || '');
+    var prevCreatedAt = prev ? String(prev.createdAt || '') : '';
+    var sameRoll = prev && String(prev.id) === String(r.id);
+    var updatedAt = String(r.updatedAt || r.createdAt || '');
+    var prevUpdatedAt = prev ? String(prev.updatedAt || prev.createdAt || '') : '';
+    if (!prev || createdAt < prevCreatedAt || (createdAt === prevCreatedAt && (sameRoll ? updatedAt >= prevUpdatedAt : true))) {
       revByDate[r.date] = r;
     }
   });
