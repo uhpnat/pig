@@ -1,11 +1,23 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { RefreshCw, X } from 'lucide-react'
+import { Check, RefreshCw, Sparkles, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '@/hooks/useStore'
+import { Button, Modal } from '@/components/ui'
 
 /** Global coin/confetti rain, triggered by `celebrate()` from the store. Honors reduced-motion. */
 export function FxHost() {
   const { fx, motionOff } = useStore()
+  const [showUpdateNotice, setShowUpdateNotice] = useState(false)
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('piggy:show-update-notice') === '1') {
+        sessionStorage.removeItem('piggy:show-update-notice')
+        setShowUpdateNotice(true)
+      }
+    } catch {
+      /* ignore unavailable storage */
+    }
+  }, [])
   const parts = useMemo(() => {
     if (!fx) return []
     return Array.from({ length: 26 }, (_, i) => ({
@@ -17,25 +29,38 @@ export function FxHost() {
       r: (Math.random() - 0.5) * 540,
     }))
   }, [fx])
-  if (motionOff) return null
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" aria-hidden>
-      <AnimatePresence>
-        {fx &&
-          parts.map((p) => (
-            <motion.span
-              key={`${fx.id}-${p.i}`}
-              className="absolute"
-              style={{ left: `${p.x}%`, top: -40, fontSize: p.s }}
-              initial={{ y: 0, rotate: 0, opacity: 1 }}
-              animate={{ y: '115vh', rotate: p.r, opacity: [1, 1, 0.8] }}
-              transition={{ duration: 2.2 + p.d, delay: p.d, ease: 'easeIn' }}
-            >
-              {p.e}
-            </motion.span>
-          ))}
-      </AnimatePresence>
-    </div>
+    <>
+      {!motionOff && <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" aria-hidden>
+        <AnimatePresence>
+          {fx &&
+            parts.map((p) => (
+              <motion.span
+                key={`${fx.id}-${p.i}`}
+                className="absolute"
+                style={{ left: `${p.x}%`, top: -40, fontSize: p.s }}
+                initial={{ y: 0, rotate: 0, opacity: 1 }}
+                animate={{ y: '115vh', rotate: p.r, opacity: [1, 1, 0.8] }}
+                transition={{ duration: 2.2 + p.d, delay: p.d, ease: 'easeIn' }}
+              >
+                {p.e}
+              </motion.span>
+            ))}
+        </AnimatePresence>
+      </div>}
+      <Modal open={showUpdateNotice} onClose={() => setShowUpdateNotice(false)} title="Ứng dụng đã cập nhật">
+        <div className="mt-5 flex flex-col items-center text-center">
+          <div className="grid h-16 w-16 place-items-center rounded-3xl bg-gradient-to-br from-violet-500 to-pink-500 text-white shadow-lg shadow-violet-200">
+            <Sparkles size={30} />
+          </div>
+          <p className="mt-4 text-base font-extrabold text-[#1e1b4b]">Đã có phiên bản mới cho hai bạn!</p>
+          <p className="muted mt-1 text-sm">Mọi thứ đã sẵn sàng. Cùng khám phá nhé.</p>
+          <Button className="mt-5" icon={<Check size={17} />} onClick={() => setShowUpdateNotice(false)}>
+            Bắt đầu thôi
+          </Button>
+        </div>
+      </Modal>
+    </>
   )
 }
 

@@ -664,21 +664,21 @@ export default function ChancePage() {
                       : 'border-white bg-white/95 shadow-[0_8px_22px_rgba(143,124,240,.12)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-2xl">
                         {card.icon}
                       </div>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-sm font-black text-[#1e1b4b]">{card.name}</h4>
+                          <h4 className="min-w-0 truncate text-sm font-black text-[#1e1b4b]">{card.name}</h4>
                           {card.multiplier && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.2 text-[10px] font-black text-amber-800">
                               x{card.multiplier}
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs font-bold text-slate-500">{card.description}</p>
+                        <p className="mt-0.5 line-clamp-2 break-words text-xs font-bold text-slate-500">{card.description}</p>
                         <p className="mt-1 text-[10px] font-semibold text-slate-400">
                           Thu thập: {card.date}
                           {card.used && card.usedAt && (
@@ -697,7 +697,7 @@ export default function ChancePage() {
                           setActivatingCard(card)
                           setTargetMember(myMemberId === 'a' ? 'b' : 'a')
                         }}
-                        className="btn btn-sm btn-violet shrink-0 !px-3.5 !py-1.5 !text-xs disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
+                        className="btn btn-sm btn-violet ml-auto h-auto min-h-9 w-auto max-w-[88px] shrink-0 whitespace-normal !px-2 !py-1.5 text-center !text-[11px] leading-tight disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
                       >
                         {canUseFortuneCard ? 'Sử dụng' : 'Chờ 2/2'}
                       </button>

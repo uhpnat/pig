@@ -45,6 +45,12 @@ async function performCleanReload() {
 function triggerCleanReload() {
   if (reloadingForUpdate) return
   reloadingForUpdate = true
+  // The next page load is the new build; let the UI show a one-time notice then.
+  try {
+    sessionStorage.setItem('piggy:show-update-notice', '1')
+  } catch {
+    /* ignore unavailable storage */
+  }
   let sec = 3
   window.dispatchEvent(new CustomEvent('piggy:update-countdown', { detail: { seconds: sec } }))
   const timer = setInterval(() => {
