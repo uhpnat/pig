@@ -101,13 +101,13 @@ export async function pushNtfyNotification(
         message,
         // Priority 5 (Max/Urgent) triggers immediate Time-Sensitive APNs push on iOS and Heads-Up banner with sound on Android!
         priority: 5,
-        tags: ['pig', 'bell'],
+        tags: ['bell'],
         icon: iconUrl,
         click: clickUrl,
         actions: [
           {
             action: 'view',
-            label: '🐷 Mở Piggy Duo ngay',
+            label: 'Mở ứng dụng',
             url: clickUrl,
             clear: true,
           },

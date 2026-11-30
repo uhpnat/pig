@@ -96,8 +96,8 @@ function afterConfirmation(s: AppState, at: string) {
   for (const m of MILESTONES) {
     if (p >= m && !s.milestonesReached.includes(m)) {
       s.milestonesReached.push(m)
-      pushActivity(s, { at, type: 'milestone', title: m === 100 ? '🎆 Đã đạt mục tiêu!' : `🎉 Đạt ${m}% mục tiêu`, description: `Heo đã có ${vnd(confirmedTotals(s.contributions).total)} đã xác nhận.`, status: 'done' })
-      pushNotification(s, m === 100 ? 'goal' : 'milestone', m === 100 ? 'Hoàn thành mục tiêu! 🎆' : `Mốc ${m}% 🎉`, 'Heo đang ăn mừng cùng hai bạn!', at)
+      pushActivity(s, { at, type: 'milestone', title: m === 100 ? 'Đã đạt mục tiêu' : `Đạt mốc ${m}%`, description: `Đã tích lũy ${vnd(confirmedTotals(s.contributions).total)}.`, status: 'done' })
+      pushNotification(s, m === 100 ? 'goal' : 'milestone', m === 100 ? 'Hoàn thành mục tiêu' : `Đạt mốc ${m}%`, `Tổng tiết kiệm đạt ${m}% mục tiêu`, at)
     }
   }
   const today = todayIn(j.timezone, new Date(at))
@@ -196,7 +196,7 @@ export function revealToday(state: AppState, date: string, by: MemberId, rand: (
     s.contributions.push(c)
   }
   const other: MemberId = by === 'a' ? 'b' : 'a'
-  pushNotification(s, 'reveal', `${names[by].name} vừa mở số tiền hôm nay`, `${names[other].name} cần nạp +${vnd(amounts[other])} vào quỹ hôm nay nhé!`, now, by)
+  pushNotification(s, 'reveal', `${names[by].name} đã mở số`, `Cần nạp ${vnd(amounts[other])}`, now, by)
   if (!j.requireConfirmation) afterConfirmation(s, now)
   return { state: s, reveal, created: true }
 }
@@ -249,8 +249,8 @@ export function confirmContribution(
     pushNotification(
       s,
       'pending',
-      isOwner ? `⏳ ${ownerName} vừa nạp ${vnd(c.amount)} vào quỹ` : `⏳ ${actorName} đã duyệt khoản của ${ownerName}`,
-      isOwner ? `${otherName} ơi, vào kiểm tra và bấm xác nhận chéo cho ${ownerName} nhé! (1/2)` : `${ownerName} nhớ bấm xác nhận đã nạp nhé! (1/2)`,
+      isOwner ? `${ownerName} đã nạp ${vnd(c.amount)}` : `${actorName} đã duyệt nạp`,
+      isOwner ? `Chờ ${otherName} xác nhận` : `Chờ ${ownerName} xác nhận`,
       now,
       byMember,
     )
@@ -265,15 +265,15 @@ export function confirmContribution(
     type: 'confirmation',
     member: c.member,
     amount: c.amount,
-    title: `💰 Đã duyệt khoản ${vnd(c.amount)} của ${ownerName} (2/2 ✅)`,
-    description: `${j.members.a.name} & ${j.members.b.name} đã xác nhận chéo hoàn tất.`,
+    title: `Đã duyệt ${vnd(c.amount)} của ${ownerName}`,
+    description: `${j.members.a.name} & ${j.members.b.name} đã xác nhận hoàn tất.`,
     status: 'done',
   })
   pushNotification(
     s,
     'partner_confirmed',
-    `💰 Đã duyệt ${vnd(c.amount)} của ${ownerName} vào heo!`,
-    `Cả ${j.members.a.name} & ${j.members.b.name} đã xác nhận (2/2). Heo cảm ơn hai bạn! 🐷`,
+    `Đã duyệt ${vnd(c.amount)} của ${ownerName}`,
+    'Đã cộng vào quỹ',
     now,
     byMember,
     'all',
@@ -314,8 +314,8 @@ export function addContribution(state: AppState, member: MemberId, amount: numbe
   pushNotification(
     s,
     pending ? 'pending' : 'partner_confirmed',
-    `➕ ${j.members[member].name} vừa nạp thêm ${vnd(c.amount)}`,
-    pending ? `Chờ ${j.members[otherId].name} xác nhận chéo (1/2) để duyệt vào heo đất.` : 'Đã cộng thẳng vào heo đất! 🐷',
+    `${j.members[member].name} nạp ${vnd(c.amount)}`,
+    pending ? `Chờ ${j.members[otherId].name} xác nhận` : 'Đã cộng vào quỹ',
     now,
     member,
   )
@@ -440,8 +440,8 @@ export function sendChatMessage(
   pushNotification(
     s,
     'chat',
-    `💬 ${j.members[sender].name} nhắn tin`,
-    clean.slice(0, 120),
+    j.members[sender].name,
+    clean.slice(0, 80),
     now,
     sender,
   )
@@ -541,8 +541,8 @@ export function drawChance(
   pushNotification(
     s,
     'milestone',
-    `🎲 ${memberName} vừa mở Thẻ Cơ Hội!`,
-    `${memberName} nhận +${vnd(amount)} (${scenario.title}), đối xứng trừ -${vnd(amount)} cho bạn trong tháng!`,
+    `${memberName} mở thẻ cơ hội`,
+    `+${vnd(amount)} (${partnerName}: -${vnd(amount)})`,
     now,
     member,
   )
@@ -646,8 +646,8 @@ export function drawFortune(
   pushNotification(
     s,
     'milestone',
-    `🔮 ${memberName} vừa nhận Thẻ Khí Vận mới!`,
-    `Đã thu thập: ${card.name} vào Túi đồ!`,
+    `${memberName} nhận thẻ khí vận`,
+    card.name,
     now,
     member,
   )
@@ -683,13 +683,13 @@ export function useFortuneCard(
     const baseAmount = todayReveal?.amounts[targetMember] || Math.round(j.goal / (j.months * 30 * 2)) || 50000
     const bonus = Math.round(baseAmount * (mult - 1))
     card.appliedBonus = bonus
-    bonusDesc = ` (cộng thêm +${vnd(bonus)} vào thành tích tiết kiệm tháng của ${targetName})`
+    bonusDesc = ` (+${vnd(bonus)})`
   }
 
   pushActivity(s, {
     at: now,
     type: 'system',
-    title: `⚡ ${memberName} kích hoạt ${card.name}`,
+    title: `${memberName} kích hoạt ${card.name}`,
     description: `Áp dụng lên ${targetName}: ${card.description}${bonusDesc}`,
     status: 'done',
   })
@@ -697,8 +697,8 @@ export function useFortuneCard(
   pushNotification(
     s,
     'challenge',
-    `⚡ ${memberName} kích hoạt ${card.name}!`,
-    `Tác dụng lên ${targetName}: ${card.description}${bonusDesc}`,
+    `${memberName} dùng ${card.name}`,
+    `Áp dụng lên ${targetName}`,
     now,
     member,
   )

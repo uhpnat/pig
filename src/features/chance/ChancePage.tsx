@@ -1,8 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CheckCircle2,
-  Coins,
-  History,
   Lock,
   Package,
   Sparkles,
@@ -64,14 +62,14 @@ export default function ChancePage() {
   const handleDrawChance = async () => {
     if (todayChance) {
       if (iOpenedChanceToday) {
-        toast('Hôm nay bạn đã mở Thẻ Cơ Hội rồi! 🎲')
+        toast('Hôm nay bạn đã mở thẻ cơ hội rồi.')
       } else {
-        toast(`Hôm nay ${partnerMember?.name || 'Người ấy'} đã mở Thẻ Cơ Hội rồi! (Bạn không bị mất lượt tháng)`)
+        toast(`Hôm nay ${partnerMember?.name || 'Người ấy'} đã mở thẻ cơ hội rồi. (Bạn không bị mất lượt tháng)`)
       }
       return
     }
     if (chanceCount >= 5) {
-      toast('Bạn đã dùng hết 5 lượt Cơ Hội của tháng này rồi! 🎲')
+      toast('Bạn đã dùng hết 5 lượt cơ hội tháng này.')
       return
     }
 
@@ -87,7 +85,7 @@ export default function ChancePage() {
         })
         setTimeout(() => {
           setRevealModal((prev) => ({ ...prev, flipped: true }))
-          celebrate(['🎲', '✨', '🪙', '🎉'])
+          celebrate()
           toast(`Bạn nhận +${vnd(res.event.amount)}, đối xứng trừ -${vnd(res.event.amount)} cho ${partnerMember?.name}!`)
         }, 550)
       }
@@ -99,11 +97,11 @@ export default function ChancePage() {
   // Handle Draw Fortune
   const handleDrawFortune = async () => {
     if (myFortuneToday) {
-      toast('Hôm nay bạn đã rút Thẻ Khí Vận rồi, ngày mai quay lại nhé! ⏳')
+      toast('Hôm nay bạn đã rút thẻ rồi, ngày mai quay lại nhé.')
       return
     }
     if (fortuneCount >= 5) {
-      toast('Bạn đã dùng hết 5 lượt Khí Vận của tháng này rồi! 🔮')
+      toast('Bạn đã dùng hết 5 lượt khí vận tháng này.')
       return
     }
 
@@ -119,8 +117,8 @@ export default function ChancePage() {
         })
         setTimeout(() => {
           setRevealModal((prev) => ({ ...prev, flipped: true }))
-          celebrate(['🔮', '✨', '⚡', '🌟'])
-          toast(`Thu thập: ${res.card.name} vào Túi đồ! 🎒`)
+          celebrate()
+          toast(`Đã lưu ${res.card.name} vào túi đồ.`)
         }, 550)
       }
     } finally {
@@ -135,8 +133,8 @@ export default function ChancePage() {
     const ok = await run(repo.useFortuneCard(activatingCard.id, myMemberId, target))
     if (ok) {
       const targetName = state.journey?.members[target]?.name ?? 'Người ấy'
-      celebrate(['⚡', '🌟', '💖'])
-      toast(`Đã kích hoạt ${activatingCard.name} lên ${targetName}!`)
+      celebrate()
+      toast(`Đã kích hoạt ${activatingCard.name} lên ${targetName}.`)
       setActivatingCard(null)
     }
   }
@@ -154,7 +152,7 @@ export default function ChancePage() {
     >
       {/* Page Header */}
       <PageHeader
-        title="Cơ Hội & Khí Vận 🔮"
+        title="Cơ Hội & Khí Vận"
         onBack={() => nav('/')}
         right={
           <button
@@ -162,7 +160,6 @@ export default function ChancePage() {
             onClick={() => setActiveTab('inventory')}
             className="relative flex items-center gap-1.5 rounded-full border border-purple-200 bg-white/90 px-3 py-1.5 text-xs font-black text-purple-700 shadow-sm active:scale-95 transition-transform"
           >
-            <Package size={14} className="text-purple-600" />
             <span>Túi đồ</span>
             {unusedCards.length > 0 && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-pink-500 px-1 text-[10px] font-black text-white">
@@ -197,7 +194,7 @@ export default function ChancePage() {
                     </span>
                   ) : (
                     <span className="text-purple-600 font-extrabold inline-flex items-center gap-1">
-                      <Sparkles size={13} className="shrink-0" /> Thẻ hôm nay đang chờ mở!
+                      Thẻ hôm nay đang chờ mở
                     </span>
                   )}
                 </div>
@@ -215,7 +212,7 @@ export default function ChancePage() {
           <div className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-purple-100/70 pt-3">
             <div className="rounded-2xl bg-amber-50/80 p-2.5 border border-amber-200/60">
               <div className="flex items-center justify-between text-[11px] font-black text-amber-900">
-                <span className="flex items-center gap-1">🎲 Thẻ Cơ Hội</span>
+                <span>Thẻ Cơ Hội</span>
                 <span>{chanceCount}/5</span>
               </div>
               <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-amber-100">
@@ -231,7 +228,7 @@ export default function ChancePage() {
 
             <div className="rounded-2xl bg-purple-50/80 p-2.5 border border-purple-200/60">
               <div className="flex items-center justify-between text-[11px] font-black text-purple-900">
-                <span className="flex items-center gap-1">🔮 Thẻ Khí Vận</span>
+                <span>Thẻ Khí Vận</span>
                 <span>{fortuneCount}/5</span>
               </div>
               <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-purple-100">
@@ -249,10 +246,10 @@ export default function ChancePage() {
           {/* Monthly Net Impact on Final Money */}
           <div className="mt-3 rounded-2xl bg-gradient-to-r from-indigo-50/90 via-purple-50/80 to-pink-50/90 p-3 border border-indigo-100/80">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1">
-                <Coins size={14} className="text-indigo-600" /> Tác động tiền cuối tháng {monthKey.slice(5)}:
+              <span className="text-[11px] font-black uppercase tracking-wider text-indigo-900">
+                Tác động tiền cuối tháng {monthKey.slice(5)}:
               </span>
-              <span className="text-[10px] font-extrabold text-indigo-600">Đối xứng đôi lứa</span>
+              <span className="text-[10px] font-extrabold text-indigo-600">Đối xứng</span>
             </div>
 
             <div className="mt-2 grid grid-cols-2 gap-2 text-center">
@@ -301,7 +298,7 @@ export default function ChancePage() {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          ✨ Bốc Thẻ
+          Bốc thẻ
         </button>
         <button
           type="button"
@@ -312,7 +309,7 @@ export default function ChancePage() {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          🎒 Túi Đồ ({unusedCards.length})
+          Túi đồ ({unusedCards.length})
         </button>
         <button
           type="button"
@@ -323,7 +320,7 @@ export default function ChancePage() {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          📜 Nhật Ký
+          Nhật ký
         </button>
       </div>
 
@@ -339,23 +336,20 @@ export default function ChancePage() {
               />
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-100 backdrop-blur-sm">
-                    🎲 Cơ Hội Đối Xứng · 1 Lượt / Ngày
+                  <span className="inline-flex items-center rounded-full bg-black/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-100 backdrop-blur-sm">
+                    Cơ hội đối xứng · 1 lượt/ngày
                   </span>
                   <h3 className="mt-2 text-xl font-black">Thẻ Cơ Hội</h3>
                   <div className="mt-1.5 space-y-0.5 text-xs font-extrabold text-amber-100">
                     <p className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                      Người mở nhận lộc: <span className="font-black text-white">+20.000đ → +100.000đ</span>
+                      Người mở nhận: <span className="font-black text-white">+20.000đ → +100.000đ</span>
                     </p>
                     <p className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
-                      Đối phương bù đối xứng: <span className="font-black text-white">-20.000đ → -100.000đ</span>
+                      Đối phương bù: <span className="font-black text-white">-20.000đ → -100.000đ</span>
                     </p>
                   </div>
-                </div>
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-3xl shadow-inner backdrop-blur-md">
-                  🎲
                 </div>
               </div>
 
@@ -368,13 +362,13 @@ export default function ChancePage() {
                     </p>
                   ) : (
                     <p className="flex items-center gap-1.5 font-black text-amber-200">
-                      <Lock size={15} className="text-amber-300" /> {partnerMember?.name} đã mở trước hôm nay (+{vnd(todayChance.amount)}). Bạn không bị mất lượt tháng!
+                      <Lock size={15} className="text-amber-300" /> {partnerMember?.name} đã mở trước hôm nay (+{vnd(todayChance.amount)}). Bạn không bị mất lượt tháng.
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="mt-3.5 flex items-center gap-1.5 rounded-xl bg-black/15 px-3 py-2 text-[11px] font-black text-amber-100 border border-white/10">
-                  <Sparkles size={14} className="text-amber-200" /> Hôm nay chưa ai mở. Ai mở trước sẽ nhận số dương (+)!
+                <div className="mt-3.5 rounded-xl bg-black/15 px-3 py-2 text-[11px] font-black text-amber-100 border border-white/10">
+                  Hôm nay chưa ai mở. Ai mở trước sẽ nhận số dương (+).
                 </div>
               )}
 
@@ -389,7 +383,7 @@ export default function ChancePage() {
                   <button
                     type="button"
                     disabled
-                    className="shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 rounded-full border border-white/30 bg-black/35 px-4 sm:px-5 py-2.5 text-xs font-black text-white shadow-sm cursor-not-allowed"
+                    className="shrink-0 whitespace-nowrap flex items-center justify-center rounded-full border border-white/30 bg-black/35 px-4 sm:px-5 py-2.5 text-xs font-black text-white shadow-sm cursor-not-allowed"
                   >
                     {todayChance
                       ? iOpenedChanceToday
@@ -403,9 +397,9 @@ export default function ChancePage() {
                     type="button"
                     disabled={drawing}
                     onClick={handleDrawChance}
-                    className="shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 rounded-full border-0 bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-orange-950 shadow-[0_4px_16px_rgba(0,0,0,0.18)] hover:bg-orange-50 active:scale-95 transition-all cursor-pointer"
+                    className="shrink-0 whitespace-nowrap flex items-center justify-center rounded-full border-0 bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-orange-950 shadow-[0_4px_16px_rgba(0,0,0,0.18)] hover:bg-orange-50 active:scale-95 transition-all cursor-pointer"
                   >
-                    {drawing ? 'Đang bốc...' : 'Bốc Thẻ Cơ Hội 🎲'}
+                    {drawing ? 'Đang bốc...' : 'Bốc thẻ cơ hội'}
                   </button>
                 )}
               </div>
@@ -421,8 +415,8 @@ export default function ChancePage() {
               />
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-pink-100 backdrop-blur-sm">
-                    🔮 Túi Khí Vận · Chiến Thuật
+                  <span className="inline-flex items-center rounded-full bg-black/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-pink-100 backdrop-blur-sm">
+                    Khí vận · Chiến thuật
                   </span>
                   <h3 className="mt-2 text-xl font-black">Thẻ Khí Vận</h3>
                   <div className="mt-1.5 space-y-0.5 text-xs font-extrabold text-purple-100">
@@ -436,21 +430,18 @@ export default function ChancePage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-3xl shadow-inner backdrop-blur-md">
-                  🔮
-                </div>
               </div>
 
               {/* Status Notice */}
               {myFortuneToday ? (
                 <div className="mt-3.5 rounded-2xl border border-white/20 bg-black/25 p-3 text-xs font-bold text-purple-100 backdrop-blur-sm">
                   <p className="flex items-center gap-1.5 font-black text-white">
-                    <CheckCircle2 size={15} className="text-pink-300" /> Bạn đã rút Khí Vận hôm nay. Vào Túi đồ để kích hoạt bất cứ lúc nào!
+                    <CheckCircle2 size={15} className="text-pink-300" /> Bạn đã rút Khí Vận hôm nay. Vào Túi đồ để kích hoạt bất cứ lúc nào.
                   </p>
                 </div>
               ) : (
-                <div className="mt-3.5 flex items-center gap-1.5 rounded-xl bg-black/15 px-3 py-2 text-[11px] font-black text-purple-100 border border-white/10">
-                  <Sparkles size={14} className="text-pink-200" /> Mỗi ngày rút 1 thẻ chiến thuật để cất giỏ dùng dần.
+                <div className="mt-3.5 rounded-xl bg-black/15 px-3 py-2 text-[11px] font-black text-purple-100 border border-white/10">
+                  Mỗi ngày rút 1 thẻ chiến thuật để cất giỏ dùng dần.
                 </div>
               )}
 
@@ -465,7 +456,7 @@ export default function ChancePage() {
                   <button
                     type="button"
                     disabled
-                    className="shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 rounded-full border border-white/30 bg-black/35 px-4 sm:px-5 py-2.5 text-xs font-black text-white shadow-sm cursor-not-allowed"
+                    className="shrink-0 whitespace-nowrap flex items-center justify-center rounded-full border border-white/30 bg-black/35 px-4 sm:px-5 py-2.5 text-xs font-black text-white shadow-sm cursor-not-allowed"
                   >
                     {myFortuneToday ? 'Đã rút hôm nay' : 'Hết lượt tháng'}
                   </button>
@@ -475,9 +466,9 @@ export default function ChancePage() {
                     type="button"
                     disabled={drawing}
                     onClick={handleDrawFortune}
-                    className="shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 rounded-full border-0 bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-purple-950 shadow-[0_4px_16px_rgba(0,0,0,0.18)] hover:bg-purple-50 active:scale-95 transition-all cursor-pointer"
+                    className="shrink-0 whitespace-nowrap flex items-center justify-center rounded-full border-0 bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-purple-950 shadow-[0_4px_16px_rgba(0,0,0,0.18)] hover:bg-purple-50 active:scale-95 transition-all cursor-pointer"
                   >
-                    {drawing ? 'Đang bốc...' : 'Bốc Thẻ Khí Vận 🔮'}
+                    {drawing ? 'Đang bốc...' : 'Bốc thẻ khí vận'}
                   </button>
                 )}
               </div>
@@ -486,15 +477,15 @@ export default function ChancePage() {
 
           {/* Tips Info Card */}
           <div className="rounded-2xl border border-purple-200/70 bg-white/80 p-3.5 text-xs text-slate-600 shadow-sm">
-            <p className="font-black text-purple-950 flex items-center gap-1.5">
-              <span>💡</span> Quy tắc Cơ Hội & Khí Vận:
+            <p className="font-black text-purple-950">
+              Quy tắc cơ hội & khí vận:
             </p>
             <ul className="mt-1.5 list-disc pl-4 space-y-1 text-[11.5px] font-bold text-slate-600">
               <li>
-                <strong>Thẻ Cơ Hội:</strong> Trong ngày chỉ 1 người được mở. Ai mở trước sẽ nhận số dương (+), đối phương nhận đối xứng trừ (-). Người chưa mở không bị mất lượt tháng!
+                <strong>Thẻ Cơ Hội:</strong> Trong ngày chỉ 1 người được mở. Ai mở trước sẽ nhận số dương (+), đối phương nhận đối xứng trừ (-). Người chưa mở không bị mất lượt tháng.
               </li>
               <li>
-                <strong>Thẻ Khí Vận:</strong> Mỗi người tự do rút 1 thẻ/ngày để cất vào <strong>Túi đồ</strong>, kích hoạt lên người yêu bất cứ lúc nào!
+                <strong>Thẻ Khí Vận:</strong> Mỗi người tự do rút 1 thẻ/ngày để cất vào <strong>Túi đồ</strong>, kích hoạt lên người yêu bất cứ lúc nào.
               </li>
               <li>
                 Mỗi tháng tối đa 5 Thẻ Cơ Hội và 5 Thẻ Khí Vận cho mỗi người (tự động làm mới ngày 1 hàng tháng).
@@ -531,11 +522,11 @@ export default function ChancePage() {
 
           {displayedCards.length === 0 ? (
             <div className="mt-8 flex flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-purple-200 bg-white/60 p-8 text-center">
-              <span className="text-4xl">🎒</span>
+              <Package size={36} className="text-purple-400" />
               <h4 className="mt-3 text-sm font-black text-slate-700">Túi đồ trống</h4>
               <p className="mt-1 max-w-[240px] text-xs font-bold text-slate-500">
                 {inventoryFilter === 'unused'
-                  ? 'Bạn chưa có Thẻ Khí Vận nào trong giỏ. Hãy bốc thẻ để tích lũy vật phẩm nhé!'
+                  ? 'Bạn chưa có Thẻ Khí Vận nào trong giỏ. Hãy bốc thẻ để tích lũy vật phẩm nhé.'
                   : 'Không có thẻ nào trong mục này.'}
               </p>
               {inventoryFilter === 'unused' && (
@@ -544,7 +535,7 @@ export default function ChancePage() {
                   onClick={() => setActiveTab('draw')}
                   className="mt-3 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 px-4 py-2 text-xs font-black text-white shadow-sm active:scale-95"
                 >
-                  Bốc thẻ ngay 🔮
+                  Bốc thẻ ngay
                 </button>
               )}
             </div>
@@ -592,7 +583,7 @@ export default function ChancePage() {
                         }}
                         className="shrink-0 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 px-3.5 py-1.5 text-xs font-black text-white shadow-sm active:scale-95 transition-transform"
                       >
-                        Dùng ⚡
+                        Sử dụng
                       </button>
                     )}
                   </div>
@@ -606,8 +597,8 @@ export default function ChancePage() {
       {/* 5. Tab Nhật Ký (History) */}
       {activeTab === 'history' && (
         <div className="mt-4 space-y-3">
-          <h4 className="text-xs font-black uppercase tracking-wider text-purple-900 flex items-center gap-1">
-            <History size={14} /> Lịch sử bốc bài & kích hoạt
+          <h4 className="text-xs font-black uppercase tracking-wider text-purple-900">
+            Lịch sử bốc thẻ & kích hoạt
           </h4>
 
           {allChanceEvents.length === 0 && allFortuneCards.length === 0 ? (
@@ -721,8 +712,8 @@ export default function ChancePage() {
                         : 'radial-gradient(circle at center, #c084fc 0%, #9333ea 50%, #3b0764 100%)',
                   }}
                 >
-                  <div className="text-6xl animate-pulse">
-                    {revealModal.type === 'chance' ? '🎲' : '🔮'}
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
+                    <Sparkles size={36} className="text-white" />
                   </div>
                   <h3 className="mt-4 text-xl font-black uppercase tracking-wider">
                     {revealModal.type === 'chance' ? 'Thẻ Cơ Hội' : 'Thẻ Khí Vận'}
@@ -741,14 +732,13 @@ export default function ChancePage() {
                   }}
                 >
                   <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-white/80">
-                    <span>{revealModal.type === 'chance' ? '🎲 Biến Động Số Dư' : '🔮 Thẻ Chiến Thuật'}</span>
+                    <span>{revealModal.type === 'chance' ? 'Biến động số dư' : 'Thẻ chiến thuật'}</span>
                     <span>Tháng {monthKey.split('-')[1]}</span>
                   </div>
 
                   {revealModal.type === 'chance' && revealModal.chance && (
                     <div className="my-auto">
-                      <div className="text-5xl">🎉</div>
-                      <h2 className="mt-3 text-2xl font-black text-white">Bạn Nhận Được:</h2>
+                      <h2 className="text-xl font-black text-white">Bạn nhận được</h2>
                       <div className="mt-2 inline-block rounded-2xl bg-white/20 px-4 py-2 backdrop-blur-md">
                         <span className="text-3xl font-black text-yellow-100 tabular-nums">
                           +{vnd(revealModal.chance.amount)}
@@ -759,7 +749,7 @@ export default function ChancePage() {
                       </p>
                       <div className="mt-3 rounded-xl bg-black/20 p-2 text-[11px] font-bold text-yellow-200">
                         <p>
-                          Đối xứng trừ: -{vnd(revealModal.chance.amount)} cho {partnerMember?.name}!
+                          Đối xứng trừ: -{vnd(revealModal.chance.amount)} cho {partnerMember?.name}
                         </p>
                       </div>
                     </div>
@@ -767,13 +757,12 @@ export default function ChancePage() {
 
                   {revealModal.type === 'fortune' && revealModal.fortune && (
                     <div className="my-auto">
-                      <div className="text-5xl">{revealModal.fortune.icon}</div>
-                      <h2 className="mt-3 text-xl font-black">{revealModal.fortune.name}</h2>
+                      <h2 className="text-xl font-black">{revealModal.fortune.name}</h2>
                       <p className="mt-2 text-xs font-bold leading-relaxed text-white/90">
                         {revealModal.fortune.description}
                       </p>
                       <div className="mt-4 inline-flex items-center gap-1 rounded-full bg-white/25 px-3 py-1 text-[11px] font-black text-pink-100">
-                        <Package size={13} /> Đã cất vào Túi Khí Vận!
+                        Đã lưu vào túi đồ
                       </div>
                     </div>
                   )}
@@ -788,7 +777,7 @@ export default function ChancePage() {
                     }}
                     className="w-full rounded-full border-0 bg-white py-3 text-xs font-black text-[#1e1b4b] shadow-xl hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
                   >
-                    {revealModal.type === 'fortune' ? 'Xem Túi Đồ Ngay 🎒' : 'Tuyệt Vời! 💖'}
+                    {revealModal.type === 'fortune' ? 'Xem túi đồ' : 'Hoàn tất'}
                   </button>
                 </motion.div>
               </div>
@@ -801,16 +790,13 @@ export default function ChancePage() {
       <Modal
         open={Boolean(activatingCard)}
         onClose={() => setActivatingCard(null)}
-        title="Kích Hoạt Khí Vận ⚡"
+        title="Kích hoạt thẻ"
       >
         {activatingCard && (
           <div className="p-4">
-            <div className="flex items-center gap-3 rounded-2xl bg-purple-50 p-3.5 border border-purple-200">
-              <span className="text-3xl">{activatingCard.icon}</span>
-              <div>
-                <h4 className="text-sm font-black text-purple-950">{activatingCard.name}</h4>
-                <p className="text-xs font-bold text-purple-700">{activatingCard.description}</p>
-              </div>
+            <div className="rounded-2xl bg-purple-50 p-3.5 border border-purple-200">
+              <h4 className="text-sm font-black text-purple-950">{activatingCard.name}</h4>
+              <p className="mt-0.5 text-xs font-bold text-purple-700">{activatingCard.description}</p>
             </div>
 
             <div className="mt-4">
@@ -863,7 +849,7 @@ export default function ChancePage() {
                 onClick={handleActivateCard}
                 className="flex-1 rounded-full border-0 bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-xs font-black text-white shadow-md active:scale-95 hover:brightness-105 transition-all"
               >
-                Xác Nhận Dùng ⚡
+                Xác nhận dùng
               </button>
             </div>
           </div>

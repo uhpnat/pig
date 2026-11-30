@@ -594,11 +594,11 @@ export class LocalRepository implements Repository {
       if (newestNotif) {
         const targetGender = getPartnerGender(out.state.journey, by)
         const targetTopic = getNtfyTopicForGender(targetGender)
-        void pushNtfyNotification(`🐷 ${newestNotif.title}`, newestNotif.message, '/reveal', targetTopic)
+        void pushNtfyNotification(newestNotif.title, newestNotif.message, '/reveal', targetTopic)
         webPushReq = await this.buildPartnerWebPush(
           out.state,
           by,
-          `🐷 ${newestNotif.title}`,
+          newestNotif.title,
           newestNotif.message,
           '/reveal',
         )

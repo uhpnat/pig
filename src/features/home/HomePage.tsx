@@ -262,8 +262,8 @@ export default function HomePage() {
           <div className="mx-auto grid max-w-[330px] grid-cols-2 gap-1 rounded-full border-2 border-white bg-white/85 p-1 shadow-[0_6px_18px_rgba(30,27,75,0.08)] backdrop-blur-md">
             {(
               [
-                { id: 'month', label: '📅 Heo theo tháng', activeClass: 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm' },
-                { id: 'final', label: '🎯 Heo cuối kỳ', activeClass: 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-sm' },
+                { id: 'month', label: 'Heo theo tháng', activeClass: 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm' },
+                { id: 'final', label: 'Heo cuối kỳ', activeClass: 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-sm' },
               ] as const
             ).map((tab) => (
               <button
