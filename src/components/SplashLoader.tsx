@@ -33,8 +33,9 @@ export function SplashLoader({ ready = false }: SplashLoaderProps) {
       animate={ready ? { opacity: 0, scale: 1.05, filter: 'blur(6px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }}
       exit={{ opacity: 0, scale: 1.05, filter: 'blur(6px)' }}
       transition={{ duration: 0.42, delay: ready ? 0.14 : 0, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden px-6"
+      className="fixed -inset-y-16 inset-x-0 z-[100] flex flex-col items-center justify-center overflow-hidden px-6 py-16"
       style={{
+        backgroundColor: '#fde8f1',
         background: 'linear-gradient(180deg, #b8e1ff 0%, #e0e7ff 38%, #f3e8ff 68%, #fde8f1 100%)',
       }}
     >

@@ -34,7 +34,12 @@ export function CoupleChatDrawer() {
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
   const [inputFocused, setInputFocused] = useState(false)
-  const [vvBox, setVvBox] = useState<{ top: number; height: number; kbOpen: boolean } | null>(null)
+  const [vvBox, setVvBox] = useState<{
+    kbHeight: number
+    visibleH: number
+    offsetTop: number
+    kbOpen: boolean
+  } | null>(null)
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
 
@@ -92,13 +97,21 @@ export function CoupleChatDrawer() {
 
     const syncViewport = () => {
       if (!vv) return
-      const screenH = window.screen?.height || window.innerHeight
-      const isKb =
-        window.innerHeight - vv.height > 65 ||
-        screenH - vv.height > 260
+      const innerH = window.innerHeight
+      const offsetTop = Math.max(0, Math.round(vv.offsetTop || 0))
+      const visibleH = Math.round(vv.height)
+      // When software keyboard is open on iOS Safari, layout viewport (innerH) does not resize,
+      // while visualViewport (vv) shrinks by the keyboard height.
+      // Therefore, the keyboard height at the bottom of the layout viewport is:
+      const rawKbHeight = Math.max(0, Math.round(innerH - visibleH - offsetTop))
+      const screenH = window.screen?.height || innerH
+      const isKb = rawKbHeight > 60 || innerH - visibleH > 65 || screenH - visibleH > 240
+      const kbHeight = isKb ? Math.max(rawKbHeight, Math.max(0, innerH - visibleH)) : 0
+
       setVvBox({
-        top: Math.max(0, Math.round(vv.offsetTop)),
-        height: Math.round(vv.height),
+        kbHeight,
+        visibleH,
+        offsetTop,
         kbOpen: isKb,
       })
       if (listRef.current) {
@@ -206,10 +219,13 @@ export function CoupleChatDrawer() {
     <AnimatePresence>
       {chatOpen && (
         <motion.div
-          className="fixed inset-x-0 z-[95] mx-auto flex w-full max-w-[440px] flex-col justify-end bg-[#1e1b4b]/45 backdrop-blur-[2px]"
+          className="fixed inset-x-0 top-0 z-[95] mx-auto flex w-full max-w-[440px] flex-col justify-end bg-[#1e1b4b]/45 backdrop-blur-[2px]"
           style={
-            vvBox
-              ? { top: `${vvBox.top}px`, height: `${vvBox.height}px` }
+            vvBox?.kbOpen
+              ? {
+                  bottom: `${vvBox.kbHeight}px`,
+                  height: `${vvBox.visibleH}px`,
+                }
               : { inset: 0 }
           }
           onTouchStart={(e) => e.stopPropagation()}
@@ -407,12 +423,16 @@ export function CoupleChatDrawer() {
                   maxLength={300}
                   enterKeyHint="send"
                   autoComplete="off"
-                  onFocus={() => setInputFocused(true)}
+                  onFocus={() => {
+                    setInputFocused(true)
+                    window.scrollTo(0, 0)
+                    document.body.scrollTop = 0
+                  }}
                   onBlur={() => setInputFocused(false)}
                   onChange={(e) => setText(e.target.value)}
                   onInput={(e) => setText((e.target as HTMLInputElement).value)}
                   placeholder={`Nhắn cho ${partnerMember?.name ?? 'người ấy'}...`}
-                  className="flex-1 rounded-full border-2 border-indigo-200 bg-slate-50/70 px-4 py-2 text-[15px] font-extrabold text-[#1e1b4b] outline-none focus:border-indigo-500 focus:bg-white"
+                  className="flex-1 rounded-full border-2 border-indigo-200 bg-slate-50/70 px-4 py-2 text-[16px] font-extrabold text-[#1e1b4b] outline-none focus:border-indigo-500 focus:bg-white"
                 />
                 <button
                   type="button"

@@ -72,8 +72,8 @@ export default function App() {
     const theme = ROUTE_THEME[loc.pathname] || { top: '#b8e1ff', bottom: '#f5efff' }
     document.documentElement.style.setProperty('--page-top-color', theme.top)
     document.documentElement.style.setProperty('--page-bottom-color', theme.bottom)
-    document.documentElement.style.backgroundColor = theme.top
-    document.body.style.backgroundColor = theme.top
+    document.documentElement.style.backgroundColor = theme.bottom
+    document.body.style.backgroundColor = theme.bottom
 
     // Force iOS Safari WebKit to re-evaluate theme-color by replacing the meta tags in <head>
     const oldMetas = document.querySelectorAll('meta[name="theme-color"]')
