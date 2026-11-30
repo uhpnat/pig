@@ -570,6 +570,9 @@ export function drawChance(
 
   const scenarios = transfer === 'opener_to_partner' ? CHANCE_LUCKY_SCENARIOS : CHANCE_UNLUCKY_SCENARIOS
   const scenario = scenarios[Math.floor(Math.random() * scenarios.length)]
+  const resultingAmounts: Record<MemberId, number> = { a: 0, b: 0 }
+  resultingAmounts[member] = openerContribution.amount
+  resultingAmounts[partnerId] = partnerContribution.amount
 
   const event: ChanceEvent = {
     id: uid('chn'),
@@ -581,7 +584,7 @@ export function drawChance(
     title: scenario.title,
     description: scenario.desc,
     createdAt: now,
-    resultingAmounts: { [member]: openerContribution.amount, [partnerId]: partnerContribution.amount },
+    resultingAmounts,
   }
 
   s.chanceEvents = [event, ...(s.chanceEvents ?? [])].slice(0, 80)

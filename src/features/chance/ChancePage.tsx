@@ -166,9 +166,6 @@ export default function ChancePage() {
     ? Math.round((selectedDailyContribution?.amount ?? 0) * ((activatingCard.multiplier ?? 1.25) - 1))
     : 0
 
-  // Individual daily draw limit for Fortune
-  const myFortuneToday = (state.fortuneCards ?? []).some((c) => c.member === myMemberId && c.date === today)
-
   const allMyCards = (state.fortuneCards ?? []).filter((c) => c.member === myMemberId)
   const unusedCards = allMyCards.filter((c) => !c.used)
   const usedCards = allMyCards.filter((c) => c.used)
