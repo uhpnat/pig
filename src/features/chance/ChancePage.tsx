@@ -17,12 +17,50 @@ function chanceIncreasesOpenerContribution(event: ChanceEvent) {
   return (event.transfer ?? 'partner_to_opener') === 'partner_to_opener'
 }
 
+function RollingContribution({ from, to, active, className }: { from: number; to: number; active: boolean; className: string }) {
+  const [amount, setAmount] = useState(from)
+
+  useEffect(() => {
+    if (!active) {
+      setAmount(from)
+      return
+    }
+
+    const startedAt = performance.now()
+    const duration = 1700
+    const timer = window.setInterval(() => {
+      const progress = Math.min(1, (performance.now() - startedAt) / duration)
+      if (progress >= 1) {
+        setAmount(to)
+        window.clearInterval(timer)
+        return
+      }
+
+      // Roll around a steadily moving value, like the daily random reveal,
+      // then tighten the range until it lands exactly on the new contribution.
+      const eased = 1 - (1 - progress) ** 2
+      const center = from + (to - from) * eased
+      const spread = Math.abs(to - from) * 0.35 * (1 - progress)
+      const rolled = center + (Math.random() * 2 - 1) * spread
+      setAmount(Math.max(0, Math.round(rolled / 1000) * 1000))
+    }, 75)
+
+    return () => window.clearInterval(timer)
+  }, [active, from, to])
+
+  return <span className={className}>{vnd(active ? amount : from)}</span>
+}
+
 function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const scratching = useRef(false)
+  const completed = useRef(false)
   const lastPoint = useRef<{ x: number; y: number } | null>(null)
   const scratchedDistance = useRef(0)
+  const scratchedTime = useRef(0)
+  const lastMoveAt = useRef<number | null>(null)
   const [revealed, setRevealed] = useState(false)
+  const [scratchProgress, setScratchProgress] = useState(0)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -57,10 +95,10 @@ function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#4c1d95'
     ctx.font = '900 17px Nunito, system-ui, sans-serif'
-    ctx.fillText('✨ CÀO MỞ VẬN MAY ✨', rect.width / 2, rect.height / 2 - 12)
+    ctx.fillText('CÀO ĐỂ LỘ KẾT QUẢ', rect.width / 2, rect.height / 2 - 12)
     ctx.fillStyle = 'rgba(76,29,149,.72)'
     ctx.font = '800 12px Nunito, system-ui, sans-serif'
-    ctx.fillText('Vuốt ngón tay trên thẻ', rect.width / 2, rect.height / 2 + 18)
+    ctx.fillText('Cào phủ rộng để lộ số tiền', rect.width / 2, rect.height / 2 + 18)
   }, [])
 
   const scratchAt = (canvas: HTMLCanvasElement, x: number, y: number) => {
@@ -81,7 +119,17 @@ function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
     }
     ctx.stroke()
     lastPoint.current = { x, y }
-    if (!revealed && scratchedDistance.current >= canvas.clientWidth * 1.35) {
+
+    const now = performance.now()
+    if (lastMoveAt.current !== null) scratchedTime.current += Math.min(100, now - lastMoveAt.current)
+    lastMoveAt.current = now
+    const distanceProgress = Math.min(1, scratchedDistance.current / (canvas.clientWidth * 5.5))
+    const timeProgress = Math.min(1, scratchedTime.current / 1800)
+    const progress = Math.min(distanceProgress, timeProgress)
+    if (Math.floor(progress * 20) !== Math.floor(scratchProgress * 20)) setScratchProgress(progress)
+
+    if (!completed.current && distanceProgress >= 1 && timeProgress >= 1) {
+      completed.current = true
       setRevealed(true)
       onRevealed()
     }
@@ -94,7 +142,7 @@ function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="absolute inset-0 z-30 overflow-hidden rounded-[30px]"
+      className="absolute inset-0 z-30 overflow-hidden rounded-[28px]"
     >
       <canvas
         ref={canvasRef}
@@ -104,6 +152,7 @@ function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
           event.currentTarget.setPointerCapture(event.pointerId)
           scratching.current = true
           lastPoint.current = null
+          lastMoveAt.current = performance.now()
           const rect = event.currentTarget.getBoundingClientRect()
           scratchAt(event.currentTarget, event.clientX - rect.left, event.clientY - rect.top)
         }}
@@ -115,12 +164,20 @@ function ScratchReveal({ onRevealed }: { onRevealed: () => void }) {
         onPointerUp={() => {
           scratching.current = false
           lastPoint.current = null
+          lastMoveAt.current = null
         }}
         onPointerCancel={() => {
           scratching.current = false
           lastPoint.current = null
+          lastMoveAt.current = null
         }}
       />
+      <div className="pointer-events-none absolute bottom-5 left-1/2 w-[68%] -translate-x-1/2 rounded-full bg-white/80 px-3 py-2 text-center shadow-sm backdrop-blur-sm">
+        <div className="h-1 overflow-hidden rounded-full bg-violet-100">
+          <div className="h-full rounded-full bg-violet-500 transition-[width] duration-150" style={{ width: `${Math.round(scratchProgress * 100)}%` }} />
+        </div>
+        <p className="mt-1 text-[9px] font-black text-violet-800">Cào thêm để mở thẻ</p>
+      </div>
     </motion.div>
   )
 }
@@ -177,6 +234,16 @@ export default function ChancePage() {
   const monthlyAdj = getMonthlyAdjustments(state, monthKey)
   const myAdj = monthlyAdj[myMemberId]
   const partnerAdj = monthlyAdj[partnerMemberId]
+
+  const openingChance = revealModal.type === 'chance' ? revealModal.chance : undefined
+  const chanceFinalAmountFor = (member: MemberId) => openingChance?.resultingAmounts?.[member]
+    ?? state.contributions.find((item) => item.member === member && item.date === openingChance?.date)?.amount
+    ?? 0
+  const chanceOpenerDelta = openingChance
+    ? (chanceIncreasesOpenerContribution(openingChance) ? openingChance.amount : -openingChance.amount)
+    : 0
+  const chanceStartingAmountFor = (member: MemberId) => chanceFinalAmountFor(member)
+    - (member === openingChance?.member ? chanceOpenerDelta : -chanceOpenerDelta)
 
   // Handle Draw Chance
   const handleDrawChance = async () => {
@@ -421,9 +488,18 @@ export default function ChancePage() {
       {/* Two side-by-side luck cards */}
       {activeTab === 'draw' && (
         <div className="order-2 mt-4 space-y-3">
-          <div className="px-1">
-            <p className="text-[10px] font-black uppercase tracking-[.16em] text-indigo-500">Chọn một lối chơi</p>
-            <p className="mt-0.5 text-xs font-bold text-slate-500">Mỗi ngày đôi mình mở một thẻ: Cơ Hội hoặc Khí Vận. Cơ Hội cần hai khoản góp chờ xác nhận 2/2.</p>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[.16em] text-indigo-500">Lượt hôm nay</p>
+              <p className="mt-0.5 text-sm font-black text-[#1e1b4b]">Chọn một thẻ cho đôi mình</p>
+            </div>
+            <div className="flex shrink-0 items-center rounded-full border-2 border-white bg-white/85 py-1 pl-1 pr-2.5 shadow-sm">
+              <div className="flex -space-x-2">
+                <Avatar value={myMember?.avatar || 'girl'} size={24} className="ring-2 ring-white" />
+                <Avatar value={partnerMember?.avatar || 'boy'} size={24} className="ring-2 ring-white" />
+              </div>
+              <span className="ml-2 text-[9px] font-black text-violet-700">{anyCardOpenedToday ? 'Đã mở hôm nay' : '1 lượt chung'}</span>
+            </div>
           </div>
 
           {!canOpenChanceCard && !anyCardOpenedToday && (
@@ -435,28 +511,43 @@ export default function ChancePage() {
 
           <div className="grid grid-cols-2 items-stretch gap-3">
             <FadeInItem delay={0.08} y={12} className="h-full">
-              <section className="flex h-full min-h-[330px] flex-col overflow-hidden rounded-[26px] border-2 border-white bg-white/95 shadow-[0_12px_28px_rgba(143,124,240,.14)]">
-                <div className="h-1.5 bg-[#f5c85b]" />
-                <div className="flex items-center justify-between px-3.5 pt-3.5">
-                  <span className="text-[9px] font-black uppercase tracking-[.13em] text-amber-700">Lượt chung · 01</span>
-                  <Sparkles size={16} className="text-amber-500" />
+              <section className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#fffaf0] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.15)]">
+                <div className="relative overflow-hidden bg-gradient-to-r from-[#fff0c8] via-[#fff7e7] to-white px-3.5 py-3">
+                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full bg-white/50" />
+                  <div className="relative flex items-center gap-2.5">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white bg-white/85 text-amber-600 shadow-sm"><Sparkles size={20} /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-amber-700">Thẻ chung</span>
+                        <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[8px] font-black text-amber-700">{chanceCount}/5</span>
+                      </div>
+                      <h3 className="mt-0.5 text-[15px] font-black leading-tight text-[#1e1b4b]">Cơ Hội</h3>
+                      <p className="text-[9px] font-bold text-slate-500">Đổi khoản góp hôm nay</p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex flex-1 flex-col px-3.5 pb-3.5">
-                  <div className="mt-3 flex items-center gap-2.5">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#fff5db] text-amber-600"><Sparkles size={21} /></div>
-                    <div className="min-w-0">
-                      <h3 className="text-[15px] font-black leading-tight text-[#1e1b4b]">Cơ Hội</h3>
-                      <p className="mt-0.5 text-[9px] font-bold text-slate-500">Tác động khoản góp hôm nay</p>
-                    </div>
-                  </div>
                   <div className="my-3 border-t border-dashed border-amber-200" />
-                  <p className="text-[10px] font-bold leading-relaxed text-slate-600">Một khoản góp được điều chỉnh ngẫu nhiên, tối đa 100.000đ.</p>
+                  <p className="text-[10px] font-bold leading-relaxed text-slate-600">Vận may sẽ đổi khoản góp giữa hai bạn trong ngày.</p>
+                  {!todayChance && (
+                    <div className="mt-2.5 rounded-2xl border border-amber-100 bg-amber-50/80 px-2.5 py-2 text-center">
+                      <p className="text-[8px] font-black uppercase tracking-[.12em] text-amber-700">Mức điều chỉnh ngẫu nhiên</p>
+                      <p className="mt-0.5 text-sm font-black tabular-nums text-amber-800">Tối đa 100.000đ</p>
+                    </div>
+                  )}
                   {todayChance && (
-                    <div className={`mt-2.5 rounded-2xl border px-2.5 py-2.5 text-center ${chanceIncreasesOpenerContribution(todayChance) ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50/70'}`}>
+                    <div className={`mt-2.5 rounded-2xl border p-2.5 text-center ${chanceIncreasesOpenerContribution(todayChance) ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50/70'}`}>
                       <p className={`text-[9px] font-black uppercase tracking-wide ${chanceIncreasesOpenerContribution(todayChance) ? 'text-rose-700' : 'text-amber-700'}`}>{chanceIncreasesOpenerContribution(todayChance) ? `🥲 ${state.journey?.members[todayChance.member]?.name} góp thêm` : `🎉 ${state.journey?.members[todayChance.member]?.name} được giảm`}</p>
-                      <p className={`mt-1 text-[18px] font-black tabular-nums ${chanceIncreasesOpenerContribution(todayChance) ? 'text-rose-700' : 'text-amber-700'}`}>{vnd(todayChance.amount)}</p>
-                      <p className="mt-1 text-[9px] font-extrabold leading-relaxed text-slate-600">Hôm nay: {state.journey?.members[todayChance.member]?.name} {vnd(todayChance.resultingAmounts?.[todayChance.member] ?? state.contributions.find((c) => c.member === todayChance.member && c.date === today)?.amount ?? 0)} · {state.journey?.members[todayChance.partner]?.name} {vnd(todayChance.resultingAmounts?.[todayChance.partner] ?? state.contributions.find((c) => c.member === todayChance.partner && c.date === today)?.amount ?? 0)}</p>
+                      <p className={`mt-0.5 text-[18px] font-black tabular-nums ${chanceIncreasesOpenerContribution(todayChance) ? 'text-rose-700' : 'text-amber-700'}`}>{vnd(todayChance.amount)}</p>
+                      <div className="mt-1.5 grid grid-cols-2 divide-x divide-white/80 rounded-xl bg-white/70 py-1.5">
+                        {[todayChance.member, todayChance.partner].map((personId) => (
+                          <div key={personId} className="min-w-0 px-1">
+                            <p className="truncate text-[8px] font-extrabold text-slate-500">{state.journey?.members[personId]?.name}</p>
+                            <p className="truncate text-[10px] font-black tabular-nums text-[#1e1b4b]">{vnd(todayChance.resultingAmounts?.[personId] ?? state.contributions.find((c) => c.member === personId && c.date === today)?.amount ?? 0)}</p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                   <div className="mt-auto pt-3">
@@ -477,21 +568,23 @@ export default function ChancePage() {
             </FadeInItem>
 
             <FadeInItem delay={0.13} y={12} className="h-full">
-              <section className="flex h-full min-h-[330px] flex-col overflow-hidden rounded-[26px] border-2 border-white bg-white/95 shadow-[0_12px_28px_rgba(143,124,240,.14)]">
-                <div className="h-1.5 bg-[#aa96ed]" />
-                <div className="flex items-center justify-between px-3.5 pt-3.5">
-                  <span className="text-[9px] font-black uppercase tracking-[.13em] text-violet-700">Thẻ cá nhân · 02</span>
-                  <Package size={16} className="text-violet-500" />
+              <section className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-[28px] border-2 border-white bg-gradient-to-b from-[#f7f3ff] via-white to-white shadow-[0_14px_30px_rgba(143,124,240,.15)]">
+                <div className="relative overflow-hidden bg-gradient-to-r from-[#eee7ff] via-[#f7f4ff] to-white px-3.5 py-3">
+                  <div aria-hidden className="absolute -right-7 -top-8 h-24 w-24 rounded-full bg-white/60" />
+                  <div className="relative flex items-center gap-2.5">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white bg-white/85 text-violet-600 shadow-sm"><Package size={20} /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[8px] font-black uppercase tracking-[.12em] text-violet-700">Thẻ cá nhân</span>
+                        <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[8px] font-black text-violet-700">{fortuneCount}/5</span>
+                      </div>
+                      <h3 className="mt-0.5 text-[15px] font-black leading-tight text-[#1e1b4b]">Khí Vận</h3>
+                      <p className="text-[9px] font-bold text-slate-500">Rút thẻ, dùng lúc phù hợp</p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex flex-1 flex-col px-3.5 pb-3.5">
-                  <div className="mt-3 flex items-center gap-2.5">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f0ebff] text-violet-600"><Package size={21} /></div>
-                    <div className="min-w-0">
-                      <h3 className="text-[15px] font-black leading-tight text-[#1e1b4b]">Khí Vận</h3>
-                      <p className="mt-0.5 text-[9px] font-bold text-slate-500">Rút thẻ, dùng vào lúc phù hợp</p>
-                    </div>
-                  </div>
                   <div className="my-3 border-t border-dashed border-violet-200" />
                   <p className="text-[10px] font-bold leading-relaxed text-slate-600">Tích lũy thẻ chiến thuật để hỗ trợ khoản góp sau này.</p>
                   <div className="mt-2.5 rounded-2xl bg-[#f7f4ff] px-2.5 py-2 text-center">
@@ -728,7 +821,7 @@ export default function ChancePage() {
         </div>
       )}
 
-      {/* Game-style instant reveal */}
+      {/* Chance scratch / Fortune card reveal */}
       <AnimatePresence>
         {revealModal.open && (
           <motion.div
@@ -806,11 +899,25 @@ export default function ChancePage() {
                       transition={{ duration: chanceIncreasesOpenerContribution(revealModal.chance) ? 0.65 : 0.8 }}
                     >
                       <p className={`text-xs font-black uppercase tracking-[.12em] ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-600' : 'text-amber-700'}`}>{chanceIncreasesOpenerContribution(revealModal.chance) ? '🥲 Hôm nay hơi kém may rồi!' : '🎉 Chúc mừng bạn được giảm!'}</p>
-                      <h2 className={`mt-2 text-[42px] font-black leading-none tabular-nums ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-700' : 'text-amber-700'}`}>{vnd(revealModal.chance.amount)}</h2>
+                      <h2 className={`mt-2 text-[42px] font-black leading-none tabular-nums ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-700' : 'text-amber-700'}`}>
+                        <RollingContribution from={0} to={revealModal.chance.amount} active={chanceOutcomeRevealed} className="inline-block min-w-[2ch]" />
+                      </h2>
                       <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-violet-200" />
                       <h3 className="mt-3 text-base font-black leading-tight">{chanceIncreasesOpenerContribution(revealModal.chance) ? 'Số tiền góp hôm nay tăng' : 'Số tiền góp hôm nay giảm'}</h3>
                       <p className="mt-2 text-[11px] font-bold leading-relaxed text-slate-600">{revealModal.chance.title} · {revealModal.chance.description}</p>
-                      <div className="mt-4 rounded-2xl border border-violet-100 bg-white/90 px-3 py-2 text-[10px] font-black leading-relaxed text-[#1e1b4b]">Hôm nay {state.journey?.members[revealModal.chance.member]?.name}: {vnd(revealModal.chance.resultingAmounts?.[revealModal.chance.member] ?? state.contributions.find((c) => c.member === revealModal.chance!.member && c.date === revealModal.chance!.date)?.amount ?? 0)}<br />{state.journey?.members[revealModal.chance.partner]?.name}: {vnd(revealModal.chance.resultingAmounts?.[revealModal.chance.partner] ?? state.contributions.find((c) => c.member === revealModal.chance!.partner && c.date === revealModal.chance!.date)?.amount ?? 0)}</div>
+                      <div className="mt-4 grid grid-cols-2 divide-x divide-violet-100 rounded-2xl border border-violet-100 bg-white/90 py-2">
+                        {[revealModal.chance.member, revealModal.chance.partner].map((personId) => (
+                          <div key={personId} className="min-w-0 px-2">
+                            <p className="truncate text-[9px] font-extrabold text-slate-500">{state.journey?.members[personId]?.name}</p>
+                            <RollingContribution
+                              from={chanceStartingAmountFor(personId)}
+                              to={chanceFinalAmountFor(personId)}
+                              active={chanceOutcomeRevealed}
+                              className="mt-0.5 block truncate text-[13px] font-black tabular-nums text-[#1e1b4b]"
+                            />
+                          </div>
+                        ))}
+                      </div>
                     </motion.div>
                   )}
                   {revealModal.type === 'fortune' && revealModal.fortune && (
