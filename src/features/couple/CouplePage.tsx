@@ -22,7 +22,7 @@ import { Avatar, Button, Card, ConfirmDialog, FadeInItem, Field, IconButton, Mem
 import { incomeShares, plannedShares } from '@/domain/engine'
 import { diffDays, durationLabel, fmtDate, fmtDateTime, pct, vnd } from '@/domain/format'
 import { actualShares } from '@/domain/stats'
-import { useChallenges, useJourney, useStore } from '@/hooks/useStore'
+import { useJourney, useStore } from '@/hooks/useStore'
 import { EditRulesDialog } from './EditRulesDialog'
 import { buildPartnerInviteUrl, GoogleSheetsCard } from './GoogleSheetsCard'
 import { InstallGuide } from './InstallGuide'
@@ -46,7 +46,6 @@ export default function CouplePage() {
   const [pushConfigOpen, setPushConfigOpen] = useState(false)
   const [heartPulse, setHeartPulse] = useState(false)
 
-  const done = useChallenges().filter((c) => c.status === 'completed')
   const s = state.settings
   const inc = incomeShares(j)
   const plan = plannedShares(j)
@@ -410,15 +409,12 @@ export default function CouplePage() {
             ))}
           </Card>
 
-          { (state.milestonesReached.length > 0 || done.length > 0) && (
+          { state.milestonesReached.length > 0 && (
             <Card className="!mt-0">
-              <h3 className="h3">🏆 Thành tựu đã đạt</h3>
+              <h3 className="h3">🏆 Cột mốc đã đạt</h3>
               <div className="mt-2 flex flex-wrap gap-2">
                 {state.milestonesReached.map((m) => (
                   <span key={m} className="pill">🎯 {m}%</span>
-                ))}
-                {done.map(({ def }) => (
-                  <span key={def.id} className="pill">{def.reward.icon} {def.title}</span>
                 ))}
               </div>
             </Card>
@@ -568,7 +564,7 @@ export default function CouplePage() {
           className="mt-3 space-y-3 text-sm"
         >
           <div className="rounded-2xl bg-[#fff1f2] p-3.5 text-xs font-bold leading-relaxed text-[#be123c]">
-            ⚠️ Hành động này sẽ xoá toàn bộ <b>lịch sử mở số tiền, các khoản đã góp, nhật ký và tiến độ thử thách</b> trên cả ứng dụng và Google Sheet để đưa số dư heo đất về <b>0đ</b>.
+            ⚠️ Hành động này sẽ xoá toàn bộ <b>lịch sử mở số tiền, các khoản đã góp và nhật ký</b> trên cả ứng dụng và Google Sheet để đưa số dư heo đất về <b>0đ</b>.
             <br />
             <br />
             ✅ <b>Được giữ nguyên:</b> Tên hành trình ({j.name}), mục tiêu ({vnd(j.goal)}), thời hạn, thông tin & thu nhập của {j.members.a.name} & {j.members.b.name}, cùng cấu hình bé heo 3D.
@@ -610,7 +606,7 @@ export default function CouplePage() {
         open={del}
         danger
         title="Xoá toàn bộ hành trình?"
-        message="Mọi khoản góp, nhật ký và thử thách sẽ bị xoá và không thể hoàn tác. Hãy xuất dữ liệu trước nếu cần lưu lại."
+        message="Mọi khoản góp và nhật ký sẽ bị xoá và không thể hoàn tác. Hãy xuất dữ liệu trước nếu cần lưu lại."
         confirmLabel="Xoá hành trình"
         onClose={() => setDel(false)}
         onConfirm={async () => {

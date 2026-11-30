@@ -58,7 +58,6 @@ export function notificationRoute(n: Pick<AppNotification, 'type' | 'title'>): {
     case 'pending':
       return { to: '/journal', label: 'Xem Nhật ký →' }
     case 'challenge':
-      return { to: '/challenges', label: 'Xem Thử thách →' }
     case 'milestone':
     case 'goal':
       return { to: '/', label: 'Xem Heo đất →' }

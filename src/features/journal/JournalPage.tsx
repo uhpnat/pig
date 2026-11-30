@@ -8,11 +8,10 @@ import type { Activity, ActivityType } from '@/domain/types'
 import { useConfirmContribution } from '@/hooks/useConfirmContribution'
 import { useJourney, useStore } from '@/hooks/useStore'
 
-type Filter = 'all' | 'money' | 'challenge' | 'milestone'
+type Filter = 'all' | 'money' | 'milestone'
 const FILTERS: { id: Filter; label: string; types?: ActivityType[] }[] = [
   { id: 'all', label: 'Tất cả' },
   { id: 'money', label: 'Góp tiền', types: ['contribution', 'confirmation', 'reveal'] },
-  { id: 'challenge', label: 'Thử thách', types: ['challenge'] },
   { id: 'milestone', label: 'Cột mốc', types: ['milestone'] },
 ]
 
