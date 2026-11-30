@@ -910,6 +910,10 @@ export default function ChancePage() {
                         <Sparkles size={26} strokeWidth={1.8} />
                       </div>
                       <p className={`mt-2 text-[10px] font-black uppercase tracking-[.12em] ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-600' : 'text-amber-700'}`}>{chanceIncreasesOpenerContribution(revealModal.chance) ? '🥲 Hôm nay hơi kém may rồi!' : '🎉 Chúc mừng bạn được giảm!'}</p>
+                      <div className={`mx-auto mt-1.5 inline-flex min-w-[170px] flex-col items-center rounded-[18px] border px-5 py-2 shadow-sm ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'border-rose-200 bg-gradient-to-r from-rose-50 via-white to-orange-50' : 'border-amber-200 bg-gradient-to-r from-amber-50 via-white to-pink-50'}`}>
+                        <span className={`text-[8px] font-black uppercase tracking-[.16em] ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-500' : 'text-amber-600'}`}>{chanceIncreasesOpenerContribution(revealModal.chance) ? 'Hôm nay góp thêm' : 'Bạn được giảm'}</span>
+                        <span className={`mt-0.5 text-[27px] font-black leading-none tabular-nums ${chanceIncreasesOpenerContribution(revealModal.chance) ? 'text-rose-600' : 'text-amber-600'}`}>{vnd(revealModal.chance.amount)}</span>
+                      </div>
                       <h3 className="mt-1 text-sm font-black leading-tight">Khoản góp mới của hai bạn</h3>
                       <p className="mt-1 line-clamp-1 text-[10px] font-bold text-slate-500">{revealModal.chance.title}</p>
                       <div className="mt-3 grid grid-cols-2 gap-2">
