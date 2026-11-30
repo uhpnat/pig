@@ -187,6 +187,8 @@ export interface FortuneCard {
 
 export interface AppState {
   version: 1
+  /** Timestamp of the latest intentional history reset; prevents stale devices restoring old rows. */
+  dataResetAt?: string
   journey: Journey | null
   draft: DraftSetup | null
   reveals: Reveal[]

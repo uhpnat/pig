@@ -399,6 +399,7 @@ export function resetTodayReveal(state: AppState, date: string, now = new Date()
  */
 export function clearSavingsDataKeepConfig(state: AppState, now = new Date().toISOString()): AppState {
   const s = clone(state)
+  s.dataResetAt = now
   s.reveals = []
   s.contributions = []
   s.activity = []

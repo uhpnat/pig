@@ -36,7 +36,7 @@ export function AppFrame({ nav }: { nav: boolean }) {
           className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-[#3b2a6b] px-3 py-1.5 text-xs font-extrabold text-white"
           style={{ paddingTop: 'calc(6px + env(safe-area-inset-top, 0px))' }}
         >
-          <WifiOff size={14} /> Đang ngoại tuyến – dữ liệu vẫn được lưu trên máy này
+          <WifiOff size={14} /> Ngoại tuyến – chỉ xem dữ liệu đã tải; thao tác bị tạm khoá
         </div>
       )}
       <PullToRefresh>

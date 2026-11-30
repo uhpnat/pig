@@ -124,10 +124,10 @@ export default function OnboardingPage() {
                 <h1 className="text-[24px] font-black leading-tight tracking-tight text-[#172554]">
                   Bắt đầu hành trình
                   <br />
-                  Tiết kiệm cùng nhau! <span className="text-[#ff3b6b]">💗</span>
+                  Tiết kiệm cùng nhau!
                 </h1>
                 <p className="mt-1 text-[13px] font-extrabold text-[#475569]">
-                  Cùng nuôi heo đất, đạt mục tiêu và biến ước mơ thành hiện thực 💕
+                  Cùng nuôi heo đất, đạt mục tiêu và biến ước mơ thành hiện thực.
                 </p>
               </div>
               <div className="-mx-4 mt-2 overflow-hidden">
@@ -145,7 +145,7 @@ export default function OnboardingPage() {
               {/* Overlapping White Card matching 01_onboarding.png */}
               <div className="relative -mt-6 rounded-[32px] border-2 border-white bg-white/95 p-5 shadow-[0_16px_36px_rgba(143,124,240,.2)]">
                 <div className="flex items-center gap-2 text-[15px] font-black text-[#172554]">
-                  <span className="text-lg">📅</span> Thời gian tiết kiệm
+                  Thời gian tiết kiệm
                 </div>
                 <Controller
                   control={control}
@@ -175,7 +175,7 @@ export default function OnboardingPage() {
                 />
 
                 <Field
-                  label="💗 Tên hành trình của hai đứa"
+                  label="Tên hành trình của hai đứa"
                   placeholder="Heo Nhà Mình"
                   error={errors.name?.message}
                   {...register('name')}
@@ -186,7 +186,7 @@ export default function OnboardingPage() {
                   name="aIncome"
                   render={({ field }) => (
                     <MoneyInput
-                      label="💰 Số lương 1 tháng (ước tính)"
+                      label="Số lương 1 tháng (ước tính)"
                       value={field.value}
                       onChange={field.onChange}
                       error={errors.aIncome?.message}
@@ -199,7 +199,7 @@ export default function OnboardingPage() {
                   name="goal"
                   render={({ field }) => (
                     <MoneyInput
-                      label="🎯 Mục tiêu"
+                      label="Mục tiêu"
                       value={field.value}
                       onChange={field.onChange}
                       error={errors.goal?.message}
@@ -216,11 +216,11 @@ export default function OnboardingPage() {
 
           {step === 1 && (
             <>
-              <h1 className="h1 mt-4 text-center">Hai bạn là ai nhỉ? 👫</h1>
+              <h1 className="h1 mt-4 text-center">Hai bạn là ai nhỉ?</h1>
               <p className="muted mt-1 text-center">Thu nhập giúp chia mức góp mỗi ngày thật công bằng.</p>
               {(['a', 'b'] as const).map((k, i) => (
                 <Card key={k}>
-                  <h2 className="h3">{i ? '💙 Người thứ hai' : '💗 Người thứ nhất'}</h2>
+                  <h2 className="h3">{i ? 'Người thứ hai' : 'Người thứ nhất'}</h2>
                   <Field
                     label="Tên hiển thị"
                     error={errors[`${k}Name` as 'aName']?.message}

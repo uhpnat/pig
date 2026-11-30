@@ -266,8 +266,11 @@ export class LocalRepository implements Repository {
     explicit = false,
     forceReplace = false,
     webPush?: EncryptedWebPushRequest | null,
-  ): Promise<void> {
-    if (typeof fetch === 'undefined') return
+  ): Promise<boolean> {
+    if (typeof fetch === 'undefined') {
+      if (explicit) this.syncStatus = { ...this.syncStatus, syncing: false, lastError: 'Không thể kết nối máy chủ đồng bộ.' }
+      return false
+    }
     const url = this.endpointUrl()
     if (!url) {
       if (explicit) {
@@ -278,7 +281,7 @@ export class LocalRepository implements Repository {
         }
         this.notify(read())
       }
-      return
+      return false
     }
     const { spreadsheetId, appsScriptUrl, passcode } = readCfg()
     this.syncStatus = { ...this.syncStatus, syncing: true, lastError: null }
@@ -303,8 +306,10 @@ export class LocalRepository implements Repository {
         localStorage.setItem(KEY, JSON.stringify(merged))
         this.bc?.postMessage('changed')
       }
+      return true
     } catch (e) {
       this.syncStatus = { ...this.syncStatus, syncing: false, lastError: e instanceof Error ? e.message : String(e) }
+      return false
     } finally {
       this.notify(read())
     }
@@ -346,6 +351,12 @@ export class LocalRepository implements Repository {
         }
         this.lastPullAt = Date.now()
         this.syncStatus = { syncing: false, lastSyncedAt: data.updatedAt || new Date().toISOString(), lastError: null }
+        if (data.empty) {
+          const emptyState = A.createInitialState()
+          localStorage.setItem(KEY, JSON.stringify(emptyState))
+          this.notify(emptyState)
+          return emptyState
+        }
         if (data?.state) {
           const remoteState: AppState = {
             ...A.createInitialState(),
@@ -354,7 +365,8 @@ export class LocalRepository implements Repository {
           }
           const cur = read()
           const curJson = JSON.stringify(cur)
-          // ALWAYS union-merge local & remote state unless replaceLocal is explicitly requested or local has no journey yet!
+          // Sheet owns the current snapshot. mergeStates still preserves actions from this
+          // device, while dataResetAt prevents pre-reset local rows from being resurrected.
           const merged = replaceLocal || !cur.journey ? remoteState : mergeStates(cur, remoteState)
           const nextJson = JSON.stringify(merged)
 
@@ -384,10 +396,13 @@ export class LocalRepository implements Repository {
       if (remote) return remote
       return read()
     }
+    this.requireOnline()
     // Before pushing manually, pull & merge first so we never overwrite the partner's newer messages or deposits!
-    await this.pullFromSheet(false, false).catch(() => null)
+    await this.pullFromSheet(true, false)
+    if (this.endpointUrl() && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
     const cur = read()
-    await this.pushToSheet(cur, true)
+    const synced = await this.pushToSheet(cur, true)
+    if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể đồng bộ lên máy chủ.')
     return cur
   }
 
@@ -429,44 +444,42 @@ export class LocalRepository implements Repository {
     return task
   }
 
+  private requireOnline(): void {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('Bạn đang ngoại tuyến. App chỉ cho xem dữ liệu đã tải; hãy kết nối mạng để thay đổi dữ liệu.')
+    }
+  }
+
   private async runMutateSerial(fn: (s: AppState) => AppState, actorId?: MemberId): Promise<AppState> {
+    this.requireOnline()
+    if (this.endpointUrl()) {
+      const remote = await this.pullFromSheet(true, false)
+      if (!remote && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
+    }
     const prev = read()
     const prevTopNotifId = prev.notifications[0]?.id
     const next = fn(prev)
     if (next === prev) {
       return prev
     }
-    localStorage.setItem(KEY, JSON.stringify(next))
-    this.bc?.postMessage('changed')
-    this.notify(next)
 
     const newestNotif = next.notifications[0]
     let webPushReq: EncryptedWebPushRequest | null = null
     if (newestNotif && newestNotif.id !== prevTopNotifId) {
       const { to } = notificationRoute(newestNotif)
-      const targetGender = getPartnerGender(next.journey, actorId)
-      const targetTopic = getNtfyTopicForGender(targetGender)
-      void pushNtfyNotification(newestNotif.title, newestNotif.message, to, targetTopic)
       webPushReq = await this.buildPartnerWebPush(next, actorId, newestNotif.title, newestNotif.message, to)
     }
-
-    // 1. Broadcast instant real-time SSE event (<200ms)
-    void this.broadcastRealtime(next, false)
-
-    // 2. Pull & merge latest remote state right before pushing if our last pull was >4s ago,
-    // so even if the partner's Google Apps Script is running an older version without server-side merge,
-    // we NEVER overwrite the partner's chat messages, deposits, or reveals!
-    let stateToPush = next
-    if (this.endpointUrl() && Date.now() - this.lastPullAt > 4000) {
-      const pulled = await this.pullFromSheet(false, false).catch(() => null)
-      if (pulled) {
-        stateToPush = mergeStates(pulled, next)
-        localStorage.setItem(KEY, JSON.stringify(stateToPush))
-      }
+    const synced = await this.pushToSheet(next, true, false, webPushReq)
+    if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
+    const committed = read()
+    this.bc?.postMessage('changed')
+    this.notify(committed)
+    void this.broadcastRealtime(committed, false)
+    if (newestNotif && newestNotif.id !== prevTopNotifId) {
+      const { to } = notificationRoute(newestNotif)
+      void pushNtfyNotification(newestNotif.title, newestNotif.message, to, getNtfyTopicForGender(getPartnerGender(committed.journey, actorId)))
     }
-
-    await this.pushToSheet(stateToPush, true, false, webPushReq)
-    return read()
+    return committed
   }
 
   async load() {
@@ -479,19 +492,12 @@ export class LocalRepository implements Repository {
       saveCfgToCacheStorage(cfg)
     }
 
-    // 2. Pull and merge from Google Sheet if configured
+    // 2. The shared Sheet is the online source of truth; local storage is a view cache.
     if (this.endpointUrl()) {
-      const remote = await this.pullFromSheet(true, false)
-      if (remote) {
-        // If local had unsynced messages or contributions that weren't on remote yet, push the merged union back
-        void this.pushToSheet(remote, false)
-        return remote
-      }
+      const remote = await this.pullFromSheet(true, true)
+      if (remote) return remote
     }
     const local = read()
-    if (local.journey && this.endpointUrl()) {
-      void this.pushToSheet(local, false)
-    }
     return local
   }
 
@@ -575,9 +581,9 @@ export class LocalRepository implements Repository {
   updateJourney(p: Parameters<Repository['updateJourney']>[0]) { return this.mutate((s) => A.updateJourney(s, p)) }
 
   async revealToday(by: Parameters<Repository['revealToday']>[0], forceReroll = false) {
-    if (!forceReroll) {
-      await this.pullFromSheet(true, false).catch(() => null)
-    }
+    this.requireOnline()
+    const remote = await this.pullFromSheet(true, false).catch(() => null)
+    if (this.endpointUrl() && !remote && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
     let cur = read()
     const tz = cur.journey?.timezone
     const today = todayIn(tz)
@@ -586,15 +592,9 @@ export class LocalRepository implements Repository {
     }
     const out = A.revealToday(cur, today, by, secureRand)
     if (out.created) {
-      localStorage.setItem(KEY, JSON.stringify(out.state))
-      this.bc?.postMessage('changed')
-      this.notify(out.state)
       const newestNotif = out.state.notifications[0]
       let webPushReq: EncryptedWebPushRequest | null = null
       if (newestNotif) {
-        const targetGender = getPartnerGender(out.state.journey, by)
-        const targetTopic = getNtfyTopicForGender(targetGender)
-        void pushNtfyNotification(newestNotif.title, newestNotif.message, '/reveal', targetTopic)
         webPushReq = await this.buildPartnerWebPush(
           out.state,
           by,
@@ -603,24 +603,39 @@ export class LocalRepository implements Repository {
           '/reveal',
         )
       }
-      void this.broadcastRealtime(out.state, forceReroll)
-      await this.pushToSheet(out.state, true, forceReroll, webPushReq)
+      const synced = await this.pushToSheet(out.state, true, forceReroll, webPushReq)
+      if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
+      this.bc?.postMessage('changed')
+      this.notify(read())
+      void this.broadcastRealtime(read(), forceReroll)
+      if (newestNotif) {
+        const targetGender = getPartnerGender(out.state.journey, by)
+        void pushNtfyNotification(newestNotif.title, newestNotif.message, '/reveal', getNtfyTopicForGender(targetGender))
+      }
     }
     return { ...out, state: read() }
   }
 
   async resetTodayReveal() {
+    this.requireOnline()
+    const remote = await this.pullFromSheet(true, false)
+    if (this.endpointUrl() && !remote && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
     const cur = read()
     const tz = cur.journey?.timezone
     const next = A.resetTodayReveal(cur, todayIn(tz))
+    const synced = await this.pushToSheet(next, true, true)
+    if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
     localStorage.setItem(KEY, JSON.stringify(next))
     this.bc?.postMessage('changed')
     void this.broadcastRealtime(next, true)
-    await this.pushToSheet(next, true, true)
     return next
   }
 
   async clearDataKeepConfig() {
+    this.requireOnline()
+    if (!this.endpointUrl()) throw new Error('App chưa kết nối Google Sheet nên không thể xoá dữ liệu đồng bộ. Hãy kết nối rồi thử lại.')
+    const remote = await this.pullFromSheet(true, true)
+    if (!remote) throw new Error(this.syncStatus.lastError || 'Không thể tải dữ liệu mới nhất từ Google Sheet.')
     try {
       localStorage.removeItem('piggy_role_confirmed_v2')
       localStorage.removeItem('piggy_gender_configured')
@@ -628,10 +643,15 @@ export class LocalRepository implements Repository {
     } catch {}
     const cur = read()
     const next = A.clearSavingsDataKeepConfig(cur)
+    // Write through as a replacement. A normal merge would resurrect cleared rows from
+    // the sheet or a stale local copy on the partner's device.
+    const synced = await this.pushToSheet(next, true, true)
+    if (this.endpointUrl() && !synced) {
+      throw new Error(this.syncStatus.lastError || 'Không thể xoá dữ liệu trên Google Sheet. Hãy thử lại khi kết nối được khôi phục.')
+    }
     localStorage.setItem(KEY, JSON.stringify(next))
     this.bc?.postMessage('changed')
     void this.broadcastRealtime(next, true)
-    await this.pushToSheet(next, true, true)
     return next
   }
 

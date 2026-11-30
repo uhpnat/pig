@@ -59,7 +59,21 @@ function readMessagesTable(ss) {
 function mergeAppState(existing, incoming, tblMsgs) {
   if (!existing || !existing.journey) return incoming;
   if (!incoming || !incoming.journey) return existing;
+  var resetAt = String(existing.dataResetAt || '') >= String(incoming.dataResetAt || '') ? String(existing.dataResetAt || '') : String(incoming.dataResetAt || '');
+  function withoutPreResetData(source) {
+    var copy = JSON.parse(JSON.stringify(source));
+    if (String(copy.dataResetAt || '') < resetAt) {
+      ['reveals','contributions','activity','notifications','customChallenges','milestonesReached','messages','chanceEvents','fortuneCards'].forEach(function(k) { copy[k] = []; });
+      copy.challengeStatus = {}; copy.completedAt = {};
+    }
+    copy.dataResetAt = resetAt || undefined;
+    return copy;
+  }
+  existing = withoutPreResetData(existing);
+  incoming = withoutPreResetData(incoming);
+  tblMsgs = (tblMsgs || []).filter(function(m) { return !resetAt || String(m.at || '') >= resetAt; });
   var out = JSON.parse(JSON.stringify(incoming));
+  out.dataResetAt = resetAt || undefined;
   var revByDate = {};
   (existing.reveals || []).concat(incoming.reveals || []).forEach(function(r) {
     if (r && r.date && (!revByDate[r.date] || String(r.createdAt) <= String(revByDate[r.date].createdAt))) revByDate[r.date] = r;
@@ -109,6 +123,8 @@ function doGet(e) {
   var state = JSON.parse(val);
   var tblMsgs = readMessagesTable(ss);
   if (tblMsgs.length) {
+    var resetAt = String(state.dataResetAt || '');
+    tblMsgs = tblMsgs.filter(function(m) { return !resetAt || String(m.at || '') >= resetAt; });
     var msgMap = {};
     (state.messages || []).concat(tblMsgs).forEach(function(m) { if (m && m.id) msgMap[m.id] = m; });
     state.messages = Object.keys(msgMap).map(function(k) { return msgMap[k]; }).sort(function(a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-100);

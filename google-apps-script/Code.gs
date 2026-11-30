@@ -79,8 +79,23 @@ function readMessagesTable(ss) {
 function mergeAppState(existing, incoming, tableMessages) {
   if (!existing || !existing.journey) return incoming;
   if (!incoming || !incoming.journey) return existing;
+  var resetAt = String(existing.dataResetAt || '') >= String(incoming.dataResetAt || '')
+    ? String(existing.dataResetAt || '') : String(incoming.dataResetAt || '');
+  function withoutPreResetData(source) {
+    var copy = JSON.parse(JSON.stringify(source));
+    if (String(copy.dataResetAt || '') < resetAt) {
+      ['reveals','contributions','activity','notifications','customChallenges','milestonesReached','messages','chanceEvents','fortuneCards'].forEach(function(k) { copy[k] = []; });
+      copy.challengeStatus = {}; copy.completedAt = {};
+    }
+    copy.dataResetAt = resetAt || undefined;
+    return copy;
+  }
+  existing = withoutPreResetData(existing);
+  incoming = withoutPreResetData(incoming);
+  tableMessages = (tableMessages || []).filter(function(m) { return !resetAt || String(m.at || '') >= resetAt; });
 
   var out = JSON.parse(JSON.stringify(incoming));
+  out.dataResetAt = resetAt || undefined;
 
   // 1. Hợp nhất Daily Reveals theo ngày (ưu tiên lượt quay đầu tiên trong ngày)
   var revByDate = {};
@@ -231,6 +246,8 @@ function doGet(e) {
   // Kết hợp tin nhắn từ bảng Messages riêng biệt
   var tblMsgs = readMessagesTable(ss);
   if (tblMsgs.length > 0) {
+    var resetAt = String(state.dataResetAt || '');
+    tblMsgs = tblMsgs.filter(function(m) { return !resetAt || String(m.at || '') >= resetAt; });
     var msgMap = {};
     (state.messages || []).concat(tblMsgs).forEach(function(m) { if (m && m.id) msgMap[m.id] = m; });
     state.messages = Object.keys(msgMap).map(function(k) { return msgMap[k]; }).sort(function(a, b) {

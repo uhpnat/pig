@@ -9,6 +9,15 @@ import type { Activity, AppNotification, AppState, ChanceEvent, ChatMessage, Con
  * - Challenges & Milestones: union of completed / active statuses.
  */
 export function mergeStates(local: AppState, remote: AppState): AppState {
+  const localResetAt = local.dataResetAt || ''
+  const remoteResetAt = remote.dataResetAt || ''
+  const resetAt = localResetAt >= remoteResetAt ? localResetAt : remoteResetAt
+  // A reset is a synchronization boundary. Data from snapshots predating the reset
+  // must never participate in the usual union merge.
+  const localSource = localResetAt < resetAt ? { ...local, reveals: [], contributions: [], activity: [], notifications: [], challengeStatus: {}, completedAt: {}, customChallenges: [], milestonesReached: [], messages: [], chanceEvents: [], fortuneCards: [] } : local
+  const remoteSource = remoteResetAt < resetAt ? { ...remote, reveals: [], contributions: [], activity: [], notifications: [], challengeStatus: {}, completedAt: {}, customChallenges: [], milestonesReached: [], messages: [], chanceEvents: [], fortuneCards: [] } : remote
+  local = localSource
+  remote = remoteSource
   // Determine which side has the most recent journey/settings update so name/role edits are never overwritten by stale remote state
   const localSettingsAt = local.activity?.find((a) => a.type === 'settings')?.at ?? ''
   const remoteSettingsAt = remote.activity?.find((a) => a.type === 'settings')?.at ?? ''
@@ -190,6 +199,7 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
 
   return {
     version: 1,
+    dataResetAt: resetAt || undefined,
     journey,
     draft: local.draft ?? remote.draft,
     reveals,

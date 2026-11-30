@@ -56,7 +56,7 @@ export function DailyConfirmationCard({
   if (goalReached) {
     return (
       <Card className="!mt-0 text-center">
-        <h2 className="h2">🎉 Hoàn thành mục tiêu!</h2>
+        <h2 className="h2">Hoàn thành mục tiêu!</h2>
         <p className="muted mt-1">Hai bạn đã chạm đích xuất sắc!</p>
       </Card>
     )
@@ -86,10 +86,10 @@ export function DailyConfirmationCard({
   return (
     <div className="rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm">
       <SectionHeader
-        title="🎲 Xác nhận tiền hôm nay"
+        title="Xác nhận tiền hôm nay"
         right={
           <Badge tone={allDone ? 'ok' : 'warn'}>
-            {allDone ? 'Đã duyệt đủ 2/2 ✅' : 'Duyệt chéo 2 người ⏳'}
+            {allDone ? 'Đã duyệt đủ 2/2' : 'Duyệt chéo 2 người'}
           </Badge>
         }
       />
@@ -113,11 +113,11 @@ export function DailyConfirmationCard({
           </p>
           {myDone ? (
             <span className="mt-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-black text-emerald-700">
-              Đã vào quỹ (2/2) ✅
+              Đã vào quỹ (2/2)
             </span>
           ) : iConfirmedMine ? (
             <div className="mt-1.5 rounded-xl bg-amber-100/90 px-2 py-1 text-[10px] font-black text-amber-800">
-              ⏳ Đã nạp (1/2) · Chờ {partnerMember?.name}
+              Đã nạp (1/2) · Chờ {partnerMember?.name}
             </div>
           ) : (
             <button
@@ -130,7 +130,7 @@ export function DailyConfirmationCard({
                   : 'bg-gradient-to-r from-pink-500 to-rose-600'
               }`}
             >
-              {busyId === myDailyC?.id ? 'Đang lưu…' : `💸 Tôi đã nạp (${myDailyBy.length}/2)`}
+              {busyId === myDailyC?.id ? 'Đang lưu…' : `Tôi đã nạp (${myDailyBy.length}/2)`}
             </button>
           )}
         </div>
@@ -146,11 +146,11 @@ export function DailyConfirmationCard({
           </p>
           {partnerDone ? (
             <span className="mt-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-black text-emerald-800">
-              Đã vào quỹ (2/2) ✅
+              Đã vào quỹ (2/2)
             </span>
           ) : iApprovedPartner ? (
             <div className="mt-1.5 rounded-xl border border-amber-300 bg-amber-100 px-2 py-1.5 text-[10px] font-black text-amber-950">
-              ⏳ Đã duyệt (1/2) · Chờ {partnerMember?.name}
+              Đã duyệt (1/2) · Chờ {partnerMember?.name}
             </div>
           ) : (
             <button
@@ -166,8 +166,8 @@ export function DailyConfirmationCard({
               {busyId === partnerDailyC?.id
                 ? 'Đang duyệt…'
                 : partnerReported
-                  ? `✅ Duyệt ${partnerMember?.name} (2/2)`
-                  : `✅ Xác nhận cho ${partnerMember?.name}`}
+                  ? `Duyệt ${partnerMember?.name} (2/2)`
+                  : `Xác nhận cho ${partnerMember?.name}`}
             </button>
           )}
         </div>
@@ -184,7 +184,7 @@ export function DailyConfirmationCard({
             return (
               <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1.5 shadow-sm">
                 <span className="truncate text-xs font-black text-[#1e1b4b]">
-                  ➕ {owner.name} nạp +{vnd(c.amount)} ({cBy.length}/2)
+                  {owner.name} nạp +{vnd(c.amount)} ({cBy.length}/2)
                 </span>
                 {iConfirmed ? (
                   <span className="shrink-0 rounded-lg bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">
@@ -197,7 +197,7 @@ export function DailyConfirmationCard({
                     onClick={() => handleConfirmClick(c)}
                     className="shrink-0 cursor-pointer rounded-lg border-0 bg-emerald-600 px-2.5 py-1 text-[10.5px] font-black text-white shadow-sm active:scale-95 disabled:opacity-50"
                   >
-                    {busyId === c.id ? 'Đang duyệt…' : '✅ Duyệt (2/2)'}
+                    {busyId === c.id ? 'Đang duyệt…' : 'Duyệt (2/2)'}
                   </button>
                 )}
               </div>
