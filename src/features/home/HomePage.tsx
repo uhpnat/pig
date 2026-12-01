@@ -6,7 +6,7 @@ import { GenderSelectDialog } from '@/components/GenderSelectDialog'
 import { FinalGoalStage } from '@/components/pig/FinalGoalStage'
 import { MonthlyJarStage } from '@/components/pig/MonthlyJarStage'
 import { Avatar, FadeInItem } from '@/components/ui'
-import { daysInMonth, diffDays, pct } from '@/domain/format'
+import { pct } from '@/domain/format'
 import { actualShares, confirmedTotals, getMonthlyAdjustments } from '@/domain/stats'
 import type { Contribution } from '@/domain/types'
 import { useConfirmContribution } from '@/hooks/useConfirmContribution'
@@ -136,23 +136,11 @@ export default function HomePage() {
   const monthShareA = monthSaved > 0 ? (monthA / monthSaved) * 100 : 0
   const monthShareB = monthSaved > 0 ? (monthB / monthSaved) * 100 : 0
 
-  const totalDaysInSelectedMonth = daysInMonth(selectedMonthKey)
-  const monthStartStr = `${selectedMonthKey}-01`
-  const monthEndStr = `${selectedMonthKey}-${String(totalDaysInSelectedMonth).padStart(2, '0')}`
-  const effStart = j.startDate > monthStartStr ? j.startDate : monthStartStr
-  const effEnd = j.endDate < monthEndStr ? j.endDate : monthEndStr
-  const activeDaysInMonth = Math.max(1, diffDays(effStart, effEnd) + 1)
   const monthMonthlyRef = Math.max(1, j.goal / Math.max(1, j.months))
   const monthFillPct =
     monthSaved <= 0
       ? 0
-      : Math.min(
-          100,
-          Math.max(
-            (monthContribs.length / Math.max(2, activeDaysInMonth * 2)) * 100,
-            (monthSaved / monthMonthlyRef) * 100,
-          ),
-        )
+      : Math.min(100, (monthSaved / monthMonthlyRef) * 100)
 
   // Final-term metrics & live countdown
   const totalShareA = confirmed.total > 0 ? actual.a * 100 : 0

@@ -48,6 +48,7 @@ export function MonthlyJarStage({
   const { bursts, spawnBursts } = useBurstParticles(['💧', '✨', '🪙', '💙'])
 
   const clampedFill = Math.max(0, Math.min(100, fillPct))
+  const fillLabel = clampedFill > 0 && clampedFill < 1 ? '<1%' : `${clampedFill.toFixed(0)}%`
 
   const launchSplash = (count = 8) => {
     const now = Date.now()
@@ -89,7 +90,7 @@ export function MonthlyJarStage({
   const quotes = [
     clampedFill <= 0
       ? `🫙 Lọ tiết kiệm ${monthLabel} đang trống nè! Nạp khoản đầu tiên nha 💧`
-      : `🌊 Lọ ${monthLabel} đã đầy ${clampedFill.toFixed(0)}% rồi! Chạm vào lọ để khuấy sóng nha ✨`,
+      : `🌊 Lọ ${monthLabel} đã đầy ${fillLabel} rồi! Chạm vào lọ để khuấy sóng nha ✨`,
     `💙 ${memberMale.name} (${memberMale.pct.toFixed(0)}%) & 💗 ${memberFemale.name} (${memberFemale.pct.toFixed(0)}%) cùng góp đầy lọ tháng này!`,
     `🪙 Mỗi ngày bỏ lọ một ít là cuối tháng rủng rỉnh ngay!`,
   ]
@@ -104,7 +105,7 @@ export function MonthlyJarStage({
         onClick={triggerPoke}
         role="button"
         tabIndex={0}
-        aria-label={`Lọ tiết kiệm ${monthLabel} – ${clampedFill.toFixed(0)}%`}
+        aria-label={`Lọ tiết kiệm ${monthLabel} – ${fillLabel}`}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && triggerPoke()}
         className="relative flex h-[319px] w-full cursor-pointer select-none flex-col items-center justify-center overflow-hidden px-4"
         style={{ perspective: 900 }}
@@ -311,7 +312,7 @@ export function MonthlyJarStage({
                     {monthLabel}
                   </p>
                   <p className="mt-0.5 text-[24px] font-black leading-none text-[#1e1b4b] tabular-nums">
-                    {clampedFill.toFixed(0)}%
+                    {fillLabel}
                   </p>
                 </div>
               </div>
