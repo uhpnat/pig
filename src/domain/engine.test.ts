@@ -4,6 +4,7 @@ import { generateDailyAmounts, monthlyBudget, plannedShares, previewPlan, seeded
 import { defaultJourney, buildDemoState } from './seed'
 import { confirmedTotals, currentStreak, progressPct, getMonthlyAdjustments } from './stats'
 import { addDays } from './format'
+import { recoverMissingReveals } from './recoverReveals'
 
 const J = () => ({ ...defaultJourney('2026-03-01'), setupDone: true })
 
@@ -88,6 +89,54 @@ describe('idempotency and confirmation', () => {
     const a = s.contributions.find((c) => c.member === 'a')!
     s = confirmContribution(s, a.id)
     expect(() => resetTodayReveal(s, '2026-03-02')).toThrow(/ALREADY_CONFIRMED|xác nhận/)
+  })
+  it('recovers a missing reveal from its linked contributions and keeps the daily roll idempotent', () => {
+    const date = '2026-03-02'
+    let s = saveJourney(createInitialState(), J())
+    s = revealToday(s, date, 'a', seededRand(1), '2026-03-02T03:00:00.000Z').state
+    const originalAmounts = { a: 142_600, b: 2_400 }
+    s.contributions.forEach((item) => { item.amount = originalAmounts[item.member] })
+    s.reveals = []
+
+    const recovered = recoverMissingReveals(s)
+    expect(recovered.reveals).toHaveLength(1)
+    expect(recovered.reveals[0].amounts).toEqual(originalAmounts)
+    const retry = revealToday(recovered, date, 'b', seededRand(99))
+    expect(retry.created).toBe(false)
+    expect(retry.reveal.amounts).toEqual(originalAmounts)
+  })
+  it('recovers a roll from the activity entry and local timezone date when contributions are absent', () => {
+    const s = saveJourney(createInitialState(), J())
+    s.journey!.timezone = 'Asia/Ho_Chi_Minh'
+    s.journey!.members.a.name = 'Phú'
+    s.journey!.members.b.name = 'Bé heo'
+    s.activity = [{
+      id: 'act_4no243q3rmqp',
+      at: '2026-12-01T00:33:41.857Z',
+      type: 'reveal',
+      member: 'a',
+      amount: 145_000,
+      title: '🐷 Kết quả tiết kiệm hôm nay',
+      description: 'Phú: +44.000đ · Bé heo: +101.000đ',
+      status: 'done',
+    }]
+
+    const recovered = recoverMissingReveals(s)
+    expect(recovered.reveals).toHaveLength(1)
+    expect(recovered.reveals[0].date).toBe('2026-12-01')
+    expect(recovered.reveals[0].amounts).toEqual({ a: 44_000, b: 101_000 })
+    expect(revealToday(recovered, '2026-12-01', 'b', seededRand(99)).created).toBe(false)
+  })
+  it('does not restore a daily reveal after that date was intentionally reset', () => {
+    const date = '2026-03-02'
+    let s = saveJourney(createInitialState(), J())
+    s = revealToday(s, date, 'a', seededRand(1), '2026-03-02T03:00:00.000Z').state
+    s = resetTodayReveal(s, date, '2026-03-02T04:00:00.000Z')
+    s.reveals = []
+
+    const recovered = recoverMissingReveals(s)
+    expect(recovered.reveals).toHaveLength(0)
+    expect(revealToday(recovered, date, 'b', seededRand(2)).created).toBe(true)
   })
   it('requires both members (2/2 mutual confirmation) before approving money into fund when byMember is specified', () => {
     let s = saveJourney(createInitialState(), J())

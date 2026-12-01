@@ -381,7 +381,7 @@ export function regenerateInvite(state: AppState, now = new Date().toISOString()
 
 /** Resets today's daily reveal & its linked contributions so the couple can re-roll today if needed. */
 export function resetTodayReveal(state: AppState, date: string, now = new Date().toISOString()): AppState {
-  const s = clone(state)
+  const s = clone(recoverMissingReveals(state))
   const reveals = s.reveals.filter((r) => r.date === date)
   if (!reveals.length) return state
   const removedIds = new Set(reveals.map((r) => r.id))
@@ -391,7 +391,7 @@ export function resetTodayReveal(state: AppState, date: string, now = new Date()
   }
   s.reveals = s.reveals.filter((r) => r.date !== date)
   s.contributions = s.contributions.filter((c) => !(c.revealId && removedIds.has(c.revealId)))
-  pushActivity(s, { at: now, type: 'system', title: `🔄 Đã đặt lại lượt mở số ngày ${fmtDate(date)}`, status: 'done' })
+  pushActivity(s, { at: now, type: 'system', title: `🔄 Đã đặt lại lượt mở số ngày ${fmtDate(date)}`, description: `date:${date}`, status: 'done' })
   return s
 }
 
