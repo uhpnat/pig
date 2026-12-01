@@ -1,26 +1,62 @@
 ---
 name: pig-appscript-git
-description: Maintain Piggy Duo app changes, keep the Google Apps Script source synchronized, tell the user when a redeploy is needed, and deliver task changes to Git.
+description: Implement, review, and deliver changes in Piggy Duo. Use for app behavior, Google Sheets synchronization, Apps Script maintenance, reliability, UI, or Git delivery.
 metadata:
-  short-description: Piggy Duo Apps Script and Git workflow
+  short-description: Piggy Duo app and release workflow
 ---
 
-# Piggy Duo app workflow
+# Piggy Duo project workflow
 
-Apply this workflow when changing or reviewing this repository.
+Use this skill for work in this repository. Start by reading `AGENTS.md`, this file, and the relevant source. Preserve the user's existing behavior and data rules unless their request changes them.
 
-## Apps Script
+## Project invariants
 
-- Treat `google-apps-script/Code.gs` as the canonical Apps Script source. Check whether the task changed its behavior, and check any frontend copy or generated documentation that should match it.
-- If backend code changed, clearly tell the user that the Google Sheet's Apps Script must be replaced with the updated source and a new Web App version deployed. Give concise, concrete steps. Do not claim to have deployed the live script.
-- If only frontend code changed, say that no Apps Script redeploy is needed. Keep any in-app “copy Apps Script” content synchronized with the canonical file when editing that feature.
-- Google Sheets is the shared source of truth. LocalStorage is a display cache; a mutation is not successful until the server confirms the write. Offline use is read-only.
+- Google Sheets is the shared source of truth for the online app. LocalStorage is a display cache, not a second authoritative database.
+- When offline, the app is read-only. Do not queue or replay mutations from local storage when connectivity returns.
+- A data mutation is successful only after the remote endpoint confirms its write. On failure, keep the last confirmed state visible, show a clear error, and do not imply the action succeeded.
+- Protect shared data from stale-device writes, reset resurrection, and duplicate actions. Inspect pull/merge/write/verify paths for any task that touches synchronization or persistence.
+- `google-apps-script/Code.gs` is the canonical Apps Script source. Any frontend code-copy UI and generated Apps Script documentation must match it.
 
-## Git delivery
+## Workflow
 
-- The user has asked Codex to push completed Piggy Duo changes without asking again. After completing and checking the task, inspect the current branch, remote, and working tree; commit and push the changes created by the task to the intended current branch.
-- Stage only files belonging to the task. Preserve and exclude unrelated pre-existing user changes.
-- Never force-push or silently change the target remote or branch. If normal push is rejected or the destination is ambiguous, stop and explain the specific blocker.
-- Summarize the implementation, verification, commit hash, push destination, and whether Apps Script redeployment is required, in Vietnamese.
+### 1. Understand the task and working tree
 
-Keep actions scoped to the current request. Do not deploy live Apps Script as part of ordinary Git delivery.
+- Inspect the current branch, remote, `git status`, and relevant files before editing.
+- Read nearby code and follow existing architecture: UI should use the repository interface; domain logic should stay in domain/action modules; persistence belongs in the repository or Apps Script layer.
+- Separate the user's requested change from unrelated existing modifications. Do not overwrite or stage unrelated work.
+- For bug reports, trace the full path from UI action through domain rules, repository, network request, Apps Script, and sheet/readback as applicable.
+
+### 2. Implement and verify
+
+- Make the smallest complete change that satisfies the request and preserves adjacent behavior.
+- For synchronization work, review online/offline behavior, missing endpoint behavior, failed GET/POST behavior, merge semantics, UI optimistic state, and whether success is shown only after remote confirmation.
+- For Apps Script changes, compare the canonical file with all copies or generated docs. Keep one canonical source and regenerate derived docs using the repository script where available.
+- Run relevant verification. For application code, run typecheck/build when practical; run focused tests when the user asks to verify or the change warrants them. Report pre-existing warnings/failures separately.
+- Inspect `git diff --check`, the final diff, and status before delivery.
+
+### 3. Decide whether Apps Script replacement is needed
+
+- Determine whether `google-apps-script/Code.gs` behavior changed in this task. A refactor, formatting-only change, or frontend-only change does not by itself require redeploying the live Apps Script.
+- If backend behavior changed, tell the user explicitly that the running Web App will not update from a Git push. Provide these steps:
+  1. Open the connected Google Sheet and choose **Extensions → Apps Script**.
+  2. Replace the contents of `Code.gs` with the repository's canonical `google-apps-script/Code.gs` (preserve any per-sheet IDs/secrets that must be configured).
+  3. Save, then open **Deploy → Manage deployments**, edit the Web App deployment, select **New version**, and deploy.
+  4. Return to the app and refresh/pull from Sheets.
+- If only client code changed, state that Apps Script redeployment is not needed. Never claim to have edited or deployed the user's live Apps Script unless that action was actually performed through an authorized connected tool.
+
+### 4. Git delivery
+
+- The user has asked for completed Piggy Duo changes to be pushed without asking again. After finishing and verifying the requested task, commit and push task-owned changes to the current intended branch and configured remote.
+- Before committing, inspect branch, remotes, status, and diff. Stage only files created or changed for this task; preserve unrelated user modifications.
+- Never force-push, discard changes, or silently change the remote/branch. If the normal push is rejected or destination is ambiguous, stop and explain the blocker.
+- Include the commit hash, destination branch/remote, verification results, and whether Apps Script redeployment is needed in the Vietnamese completion summary.
+
+### 5. Maintain this skill after every task
+
+- At the end of every completed task in this repository, review this document and update its **Task update log** with the client-local date and a concise note on what the task taught or changed in the workflow. If it revealed a durable invariant or failure mode, update the relevant section too.
+- Keep the log newest-first and limited to the latest 8 entries; remove older entries so the skill remains useful. Do not record secrets, personal data, or verbose task details.
+- Include the skill-document update in the same task commit/push. If the implementation is blocked before completion, update the log only when a durable finding has been established and clearly report the incomplete work.
+
+## Task update log
+
+- 2026-12-01 — Added explicit workflow to re-review and update this skill after each completed repository task; documented Apps Script redeploy decisions and cache-versus-source-of-truth invariants.
