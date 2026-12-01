@@ -22,6 +22,14 @@ export function PasscodeGate({ children }: { children: ReactNode }) {
   const { state, repo, run, toast } = useStore()
   const cfg = repo.getSheetConfig()
   const requiredPin = cfg.passcode
+  // A configured URL is not proof that this device has reached its required Sheet.
+  // A device with an existing journey may still open its cached data read-only offline,
+  // but a new/empty local state must remain behind the connection gate on failures.
+  const needsConnection =
+    cfg.needsAppsScript ||
+    (!state.journey?.setupDone &&
+      Boolean(cfg.appsScriptUrl || cfg.spreadsheetId) &&
+      Boolean(cfg.lastError))
 
   // Setup state for First-Time Google Sheet Connection Gate
   const [sheetUrlInput, setSheetUrlInput] = useState(cfg.spreadsheetId || '')
@@ -127,7 +135,7 @@ export function PasscodeGate({ children }: { children: ReactNode }) {
   }
 
   // 1. FIRST-TIME GOOGLE SHEET ONBOARDING GATE (Shown when no Sheet/Apps Script is saved yet, or right after Person 1 connects so they can copy Person 2's link!)
-  if (cfg.needsAppsScript || justConnected) {
+  if (needsConnection || justConnected) {
     const partnerUrl = buildPartnerInviteUrl(
       gasUrlInput || cfg.appsScriptUrl,
       sheetUrlInput || cfg.spreadsheetId,
