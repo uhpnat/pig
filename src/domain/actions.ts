@@ -2,6 +2,7 @@ import { allChallenges } from './challenges'
 import { committedTotal, generateDailyAmounts, plannedShares } from './engine'
 import { addMonths, fmtDate, todayIn, uid, vnd } from './format'
 import { MILESTONES, progressPct, confirmedTotals } from './stats'
+import { recoverMissingReveals } from './recoverReveals'
 import {
   DomainError,
   type Activity,
@@ -167,13 +168,14 @@ export interface RevealOutcome { state: AppState; reveal: Reveal; created: boole
  * (Server implementation: SQL function `reveal_today` with a unique (journey_id, reveal_date) constraint.)
  */
 export function revealToday(state: AppState, date: string, by: MemberId, rand: () => number, now = new Date().toISOString()): RevealOutcome {
-  const j = requireJourney(state)
-  const existing = state.reveals.find((r) => r.date === date)
-  if (existing) return { state, reveal: existing, created: false }
+  const recoveredState = recoverMissingReveals(state)
+  const j = requireJourney(recoveredState)
+  const existing = recoveredState.reveals.find((r) => r.date === date)
+  if (existing) return { state: recoveredState, reveal: existing, created: false }
   if (!j.revealEnabled) throw new DomainError('REVEAL_DISABLED', 'Tính năng mở số tiền hàng ngày đang tắt.')
-  if (isGoalReached(state)) throw new DomainError('GOAL_REACHED', 'Mục tiêu đã hoàn thành, không cần mở thêm nữa.')
+  if (isGoalReached(recoveredState)) throw new DomainError('GOAL_REACHED', 'Mục tiêu đã hoàn thành, không cần mở thêm nữa.')
 
-  const s = clone(state)
+  const s = clone(recoveredState)
   const { amounts, metadata } = generateDailyAmounts({ journey: j, date, reveals: s.reveals, contributions: s.contributions, rand })
   const reveal: Reveal = { id: uid('rv'), date, initiatedBy: by, status: 'revealed', amounts, metadata, createdAt: now }
   s.reveals.push(reveal)

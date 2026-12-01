@@ -2,6 +2,7 @@ import * as A from '@/domain/actions'
 import { secureRand } from '@/domain/engine'
 import { todayIn, uid } from '@/domain/format'
 import { mergeStates } from '@/domain/merge'
+import { recoverMissingReveals } from '@/domain/recoverReveals'
 import { buildDemoState } from '@/domain/seed'
 import type { AppState, MemberId } from '@/domain/types'
 import {
@@ -38,7 +39,7 @@ function read(): AppState {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      return { ...A.createInitialState(), ...parsed, settings: { ...A.DEFAULT_SETTINGS, ...parsed.settings } }
+      return recoverMissingReveals({ ...A.createInitialState(), ...parsed, settings: { ...A.DEFAULT_SETTINGS, ...parsed.settings } })
     }
   } catch {
     /* corrupted storage falls through to a fresh state */
@@ -358,11 +359,11 @@ export class LocalRepository implements Repository {
           return emptyState
         }
         if (data?.state) {
-          const remoteState: AppState = {
+          const remoteState = recoverMissingReveals({
             ...A.createInitialState(),
             ...data.state,
             settings: { ...A.DEFAULT_SETTINGS, ...data.state.settings },
-          }
+          })
           const cur = read()
           const curJson = JSON.stringify(cur)
           // Sheet owns the current snapshot. mergeStates still preserves actions from this
