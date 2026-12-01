@@ -144,23 +144,139 @@ function mergeAppState(existing, incoming, tblMsgs) {
   return out;
 }
 
+function readSheetRows(ss, name) {
+  var sheet = ss.getSheetByName(name);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+}
+
+function isoValue(value) {
+  return value instanceof Date ? value.toISOString() : String(value || '');
+}
+
+function dateValue(value, timezone) {
+  if (value instanceof Date) return Utilities.formatDate(value, timezone || 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
+  return String(value || '').slice(0, 10);
+}
+
+function memberIdFromSheetName(journey, value) {
+  var raw = String(value || '').trim();
+  if (raw === 'a' || raw === 'b') return raw;
+  if (journey && journey.members) {
+    if (journey.members.a && raw === journey.members.a.name) return 'a';
+    if (journey.members.b && raw === journey.members.b.name) return 'b';
+  }
+  return null;
+}
+
 function doGet(e) {
   if (!checkPass(e && e.parameter ? e.parameter.key : '')) return jsonOut({ ok: false, error: 'Sai mã khoá' });
-  var ss = getSpreadsheet(e && e.parameter ? e.parameter.id : '');
-  var sheet = ss.getSheetByName('AppState') || ss.insertSheet('AppState');
-  var val = sheet.getRange('C2').getValue();
-  var updated = sheet.getRange('B2').getValue();
-  if (!val) return jsonOut({ ok: true, empty: true });
-  var state = JSON.parse(val);
-  var tblMsgs = readMessagesTable(ss);
-  if (tblMsgs.length) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(12000);
+  try {
+    var ss = getSpreadsheet(e && e.parameter ? e.parameter.id : '');
+    var sheet = ss.getSheetByName('AppState') || ss.insertSheet('AppState');
+    var val = sheet.getRange('C2').getValue();
+    var updated = sheet.getRange('B2').getValue();
+    if (!val) return jsonOut({ ok: true, empty: true });
+    var state = JSON.parse(val);
+    var timezone = state.journey && state.journey.timezone || 'Asia/Ho_Chi_Minh';
+    var activityRows = readSheetRows(ss, 'ActivityLog');
+
+    // Recover the reset epoch from ActivityLog if a prior write updated that tab but
+    // failed before AppState. This prevents pre-reset rows in the stale JSON from returning.
     var resetAt = String(state.dataResetAt || '');
-    tblMsgs = tblMsgs.filter(function(m) { return !resetAt || String(m.at || '') >= resetAt; });
-    var msgMap = {};
-    (state.messages || []).concat(tblMsgs).forEach(function(m) { if (m && m.id) msgMap[m.id] = m; });
-    state.messages = Object.keys(msgMap).map(function(k) { return msgMap[k]; }).sort(function(a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-100);
-  }
-  return jsonOut({ ok: true, updatedAt: updated, state: state });
+    activityRows.forEach(function(row) {
+      var at = isoValue(row[1]);
+      var type = String(row[2] || '');
+      var title = String(row[5] || '');
+      if (type === 'system' && title.indexOf('🌱 Đã làm mới toàn bộ dữ liệu tiết kiệm') === 0 && at > resetAt) resetAt = at;
+    });
+    if (resetAt) {
+      state.dataResetAt = resetAt;
+      function keepAfter(list, key) { return (list || []).filter(function(item) { return isoValue(item[key]) >= resetAt; }); }
+      state.reveals = keepAfter(state.reveals, 'createdAt');
+      state.contributions = keepAfter(state.contributions, 'createdAt');
+      state.activity = keepAfter(state.activity, 'at');
+      state.notifications = keepAfter(state.notifications, 'at');
+      state.chanceEvents = keepAfter(state.chanceEvents, 'createdAt');
+      state.fortuneCards = keepAfter(state.fortuneCards, 'acquiredAt');
+      state.messages = keepAfter(state.messages, 'at');
+      state.customChallenges = (state.customChallenges || []).filter(function(item) { return isoValue(item.createdAt) >= resetAt; });
+      state.completedAt = Object.keys(state.completedAt || {}).reduce(function(out, key) {
+        if (isoValue(state.completedAt[key]) >= resetAt) out[key] = state.completedAt[key];
+        return out;
+      }, {});
+      if (!(state.activity || []).some(function(item) { return item.type === 'challenge'; })) state.challengeStatus = {};
+      if (!(state.activity || []).some(function(item) { return item.type === 'milestone'; })) state.milestonesReached = [];
+    }
+
+    // Display tabs are normally projections of AppState. If an interrupted Apps Script
+    // write left them newer, reconcile their current rows back into the canonical state.
+    var revealByDate = {};
+    (state.reveals || []).forEach(function(reveal) { revealByDate[reveal.date] = reveal; });
+    readSheetRows(ss, 'DailyReveals').forEach(function(row) {
+      var date = dateValue(row[1], timezone);
+      var createdAt = isoValue(row[6]);
+      if (!date || !createdAt || (resetAt && createdAt < resetAt)) return;
+      var opener = memberIdFromSheetName(state.journey, row[2]) || 'a';
+      var candidate = {
+        id: String(row[0] || ''), date: date, initiatedBy: opener, status: 'revealed',
+        amounts: { a: Number(row[3]) || 0, b: Number(row[4]) || 0 },
+        metadata: { algorithm: 'recovered-from-daily-reveals-sheet', source: 'server', daysLeft: 0, remaining: { a: 0, b: 0 }, bounds: { a: [0, 0], b: [0, 0] }, monthBudget: { a: 0, b: 0 } },
+        createdAt: createdAt, updatedAt: createdAt
+      };
+      var previous = revealByDate[date];
+      if (!previous || createdAt >= String(previous.createdAt || '')) revealByDate[date] = candidate;
+    });
+    state.reveals = Object.keys(revealByDate).sort().map(function(date) { return revealByDate[date]; });
+
+    var contributionMap = {};
+    (state.contributions || []).forEach(function(item) { contributionMap[item.id] = item; });
+    readSheetRows(ss, 'Contributions').forEach(function(row) {
+      var member = memberIdFromSheetName(state.journey, row[2]);
+      var id = String(row[0] || '');
+      var date = dateValue(row[1], timezone);
+      var createdAt = isoValue(row[8]);
+      var source = String(row[6] || '');
+      if (!member || !id || !date || !createdAt || (resetAt && createdAt < resetAt)) return;
+      var item = {
+        id: id, member: member, revealId: source && source !== 'Nạp thêm' ? source : null,
+        amount: Number(row[3]) || 0, date: date, status: String(row[4] || 'pending'),
+        confirmedBy: String(row[5] || '').split(',').filter(Boolean), notes: String(row[7] || ''),
+        createdAt: createdAt, confirmedAt: isoValue(row[9]) || null
+      };
+      if (!contributionMap[id] || createdAt >= String(contributionMap[id].createdAt || '')) contributionMap[id] = item;
+    });
+    state.contributions = Object.keys(contributionMap).map(function(id) { return contributionMap[id]; });
+
+    var activityMap = {};
+    (state.activity || []).forEach(function(item) { activityMap[item.id] = item; });
+    activityRows.forEach(function(row) {
+      var id = String(row[0] || '');
+      var at = isoValue(row[1]);
+      if (!id || !at || (resetAt && at < resetAt)) return;
+      var member = memberIdFromSheetName(state.journey, row[3]);
+      activityMap[id] = {
+        id: id, at: at, type: String(row[2] || 'system'), member: member || undefined,
+        amount: row[4] === '' ? undefined : Number(row[4]), title: String(row[5] || ''),
+        description: String(row[6] || ''), status: row[7] ? String(row[7]) : 'done'
+      };
+    });
+    state.activity = Object.keys(activityMap).map(function(id) { return activityMap[id]; }).sort(function(a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 100);
+
+    var tblMsgs = readMessagesTable(ss).filter(function(m) { return !resetAt || String(m.at || '') >= resetAt; });
+    if (tblMsgs.length) {
+      var msgMap = {};
+      (state.messages || []).concat(tblMsgs).forEach(function(m) { if (m && m.id) msgMap[m.id] = m; });
+      state.messages = Object.keys(msgMap).map(function(k) { return msgMap[k]; }).sort(function(a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-100);
+    }
+
+    // Persist read-repair so later devices receive the same canonical snapshot.
+    var compact = Object.assign({}, state, { activity: (state.activity || []).slice(0, 50), notifications: (state.notifications || []).slice(0, 35), messages: (state.messages || []).slice(-50) });
+    sheet.getRange(2, 2, 1, 2).setValues([[new Date().toISOString(), JSON.stringify(compact)]]);
+    return jsonOut({ ok: true, updatedAt: new Date().toISOString(), state: state });
+  } finally { lock.releaseLock(); }
 }
 
 function doPost(e) {
@@ -180,6 +296,12 @@ function doPost(e) {
     var tblMsgs = payload.forceReplace ? [] : readMessagesTable(ss);
     var state = (payload.forceReplace || !existing) ? incoming : mergeAppState(existing, incoming, tblMsgs);
     var j = state.journey;
+
+    // AppState is the source of truth. Commit it before writing the derived display tabs
+    // so a later sheet formatting/write error cannot leave ActivityLog ahead of the data.
+    var compact = Object.assign({}, state, { activity: (state.activity || []).slice(0, 50), notifications: (state.notifications || []).slice(0, 35), messages: (state.messages || []).slice(-50) });
+    appSheet.clearContents();
+    appSheet.getRange(1, 1, 2, 3).setValues([['key', 'updated_at', 'json_state'], ['piggy_duo_state_v2', now, JSON.stringify(compact)]]);
 
     // 1. Bảng Journey
     var jSheet = ss.getSheetByName('Journey') || ss.insertSheet('Journey');
@@ -232,11 +354,6 @@ function doPost(e) {
     var aRows = [['Mã sự kiện', 'Thời gian', 'Loại', 'Thành viên', 'Số tiền', 'Tiêu đề', 'Mô tả']];
     (state.activity || []).slice(0, 100).forEach(function(a) { aRows.push([a.id, a.at, a.type, a.member ? (j ? j.members[a.member].name : a.member) : '', a.amount != null ? a.amount : '', a.title, a.description || '']); });
     aSheet.getRange(1, 1, aRows.length, 7).setValues(aRows);
-
-    // 7. Bảng AppState rút gọn
-    var compact = Object.assign({}, state, { activity: (state.activity || []).slice(0, 50), notifications: (state.notifications || []).slice(0, 35), messages: (state.messages || []).slice(-50) });
-    appSheet.clearContents();
-    appSheet.getRange(1, 1, 2, 3).setValues([['key', 'updated_at', 'json_state'], ['piggy_duo_state_v2', now, JSON.stringify(compact)]]);
 
     var wpRes = payload.webPush ? sendPush(payload.webPush) : null;
     return jsonOut({ ok: true, syncedAt: now, state: state, webPushResult: wpRes });

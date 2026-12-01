@@ -645,10 +645,21 @@ export class LocalRepository implements Repository {
     if (this.endpointUrl() && !synced) {
       throw new Error(this.syncStatus.lastError || 'Không thể xoá dữ liệu trên Google Sheet. Hãy thử lại khi kết nối được khôi phục.')
     }
-    localStorage.setItem(KEY, JSON.stringify(next))
+    // Verify the source of truth after the write. Apps Script updates the display tabs
+    // separately from AppState; never report a successful reset if AppState stayed stale.
+    const verified = await this.pullFromSheet(true, true)
+    if (
+      !verified || verified.dataResetAt !== next.dataResetAt ||
+      verified.reveals.length !== 0 || verified.contributions.length !== 0 ||
+      verified.notifications.length !== 0 || (verified.chanceEvents ?? []).length !== 0 ||
+      (verified.fortuneCards ?? []).length !== 0
+    ) {
+      throw new Error('Google Sheet chưa xác nhận xoá trong AppState. Dữ liệu chưa được coi là đã xoá; hãy cập nhật và triển khai lại Apps Script rồi thử lại.')
+    }
+    localStorage.setItem(KEY, JSON.stringify(verified))
     this.bc?.postMessage('changed')
-    void this.broadcastRealtime(next, true)
-    return next
+    void this.broadcastRealtime(verified, true)
+    return verified
   }
 
   confirmContribution(id: string, by?: Parameters<Repository['confirmContribution']>[1]) {
