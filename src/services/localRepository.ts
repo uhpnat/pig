@@ -1,15 +1,12 @@
 import * as A from '@/domain/actions'
 import { secureRand } from '@/domain/engine'
-import { todayIn, uid } from '@/domain/format'
+import { todayIn } from '@/domain/format'
 import { mergeStates } from '@/domain/merge'
 import { recoverMissingReveals } from '@/domain/recoverReveals'
 import { buildDemoState } from '@/domain/seed'
 import type { AppState, MemberId } from '@/domain/types'
 import {
-  getNtfyTopicForGender,
-  getPartnerGender,
   notificationRoute,
-  pushNtfyNotification,
 } from '@/lib/pushNotify'
 import { buildEncryptedWebPush, type EncryptedWebPushRequest } from '@/lib/webPush'
 import type { Repository, SheetSyncConfig, Unsubscribe } from './repository'
@@ -20,6 +17,7 @@ const LEGACY_CFG_KEY = 'piggy-duo:gsheets-cfg:v1'
 const CFG_CACHE_NAME = 'piggy-nav-v1'
 const CFG_CACHE_URL = './_sheet_config_v2'
 const CHANNEL = 'piggy-duo-sync'
+const SHEET_POLL_INTERVAL_MS = 30_000
 
 export function extractSpreadsheetId(input: string): string {
   const trimmed = (input || '').trim()
@@ -164,8 +162,6 @@ function readCfg(): StoredCfg {
  */
 export class LocalRepository implements Repository {
   readonly kind = 'gsheets' as const
-  private readonly clientId = uid('cli')
-  private readonly bootTime = Date.now()
   private bc: BroadcastChannel | null = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null
   private listeners = new Set<(s: AppState) => void>()
   private inFlightPull: Promise<AppState | null> | null = null
@@ -176,48 +172,6 @@ export class LocalRepository implements Repository {
     lastSyncedAt: null,
     lastError: null,
     syncing: false,
-  }
-
-  private realtimeTopic(): string {
-    const { spreadsheetId, appsScriptUrl } = readCfg()
-    const seed = (spreadsheetId || appsScriptUrl || 'unconfigured').replace(/[^a-zA-Z0-9]/g, '').slice(-24)
-    return `piggy_duo_rt_${seed}`
-  }
-
-  /**
-   * Instant (<200ms) real-time push over Server-Sent Events (SSE) relay so the partner's phone
-   * sees rolls, 1/2 deposit reports, 2/2 confirmations, and chat messages immediately!
-   */
-  private async broadcastRealtime(state: AppState, forceReplace = false): Promise<void> {
-    if (typeof fetch === 'undefined') return
-    const { appsScriptUrl, spreadsheetId } = readCfg()
-    if (!appsScriptUrl && !spreadsheetId) return
-    try {
-      const packet = {
-        clientId: this.clientId,
-        at: Date.now(),
-        forceReplace,
-        partial: forceReplace
-          ? null
-          : {
-              journey: state.journey,
-              reveals: state.reveals.slice(0, 8),
-              contributions: state.contributions.slice(0, 25),
-              activity: state.activity.slice(0, 12),
-              notifications: state.notifications.slice(0, 10),
-              milestonesReached: state.milestonesReached,
-              messages: (state.messages ?? []).slice(-50),
-              chanceEvents: (state.chanceEvents ?? []).slice(0, 30),
-              fortuneCards: (state.fortuneCards ?? []).slice(0, 40),
-            },
-      }
-      await fetch(`https://ntfy.sh/${this.realtimeTopic()}`, {
-        method: 'POST',
-        body: JSON.stringify(packet),
-      })
-    } catch {
-      /* Fallback to Google Sheets silently if offline or blocked */
-    }
   }
 
   private notify(s: AppState) {
@@ -473,13 +427,7 @@ export class LocalRepository implements Repository {
     const synced = await this.pushToSheet(next, true, false, webPushReq)
     if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
     const committed = read()
-    this.bc?.postMessage('changed')
     this.notify(committed)
-    void this.broadcastRealtime(committed, false)
-    if (newestNotif && newestNotif.id !== prevTopNotifId) {
-      const { to } = notificationRoute(newestNotif)
-      void pushNtfyNotification(newestNotif.title, newestNotif.message, to, getNtfyTopicForGender(getPartnerGender(committed.journey, actorId)))
-    }
     return committed
   }
 
@@ -517,59 +465,22 @@ export class LocalRepository implements Repository {
       }
     }
 
-    let es: EventSource | null = null
-    if (typeof EventSource !== 'undefined') {
-      try {
-        es = new EventSource(`https://ntfy.sh/${this.realtimeTopic()}/sse`)
-        es.onmessage = (ev) => {
-          try {
-            const outer = JSON.parse(ev.data || '{}')
-            if (outer.event && outer.event !== 'message') return
-            const payloadStr = typeof outer.message === 'string' ? outer.message : ev.data
-            const pkt = JSON.parse(payloadStr || '{}')
-            if (!pkt || pkt.clientId === this.clientId) return
-            if (typeof pkt.at === 'number' && pkt.at < this.bootTime - 2000) return
-
-            if (pkt.forceReplace) {
-              void this.pullFromSheet(true, true)
-              return
-            }
-
-            if (pkt.partial) {
-              const cur = read()
-              const curJson = JSON.stringify(cur)
-              const incoming: AppState = {
-                ...cur,
-                journey: pkt.partial.journey ?? cur.journey,
-                reveals: pkt.partial.reveals ?? cur.reveals,
-                contributions: pkt.partial.contributions ?? cur.contributions,
-                activity: pkt.partial.activity ?? cur.activity,
-                notifications: pkt.partial.notifications ?? cur.notifications,
-                milestonesReached: pkt.partial.milestonesReached ?? cur.milestonesReached,
-                messages: pkt.partial.messages ?? cur.messages,
-              }
-              const merged = mergeStates(cur, incoming)
-              const nextJson = JSON.stringify(merged)
-              if (nextJson !== curJson) {
-                localStorage.setItem(KEY, nextJson)
-                this.bc?.postMessage('changed')
-                this.notify(merged)
-              }
-            }
-          } catch {
-            /* ignore malformed SSE frames */
-          }
-        }
-      } catch {
-        /* ignore if EventSource is unavailable */
+    const pollForSheetUpdates = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        this.endpointUrl() &&
+        Date.now() - this.lastPullAt >= SHEET_POLL_INTERVAL_MS
+      ) {
+        void this.pullFromSheet(false, false)
       }
     }
+    const pollTimer = window.setInterval(pollForSheetUpdates, SHEET_POLL_INTERVAL_MS)
 
     this.bc?.addEventListener('message', onMsg)
     window.addEventListener('storage', onStorage)
     window.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
-      es?.close()
+      window.clearInterval(pollTimer)
       this.listeners.delete(cb)
       this.bc?.removeEventListener('message', onMsg)
       window.removeEventListener('storage', onStorage)
@@ -608,11 +519,6 @@ export class LocalRepository implements Repository {
       if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
       this.bc?.postMessage('changed')
       this.notify(read())
-      void this.broadcastRealtime(read(), forceReroll)
-      if (newestNotif) {
-        const targetGender = getPartnerGender(out.state.journey, by)
-        void pushNtfyNotification(newestNotif.title, newestNotif.message, '/reveal', getNtfyTopicForGender(targetGender))
-      }
     }
     return { ...out, state: read() }
   }
@@ -628,7 +534,6 @@ export class LocalRepository implements Repository {
     if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
     localStorage.setItem(KEY, JSON.stringify(next))
     this.bc?.postMessage('changed')
-    void this.broadcastRealtime(next, true)
     return next
   }
 
@@ -658,7 +563,6 @@ export class LocalRepository implements Repository {
     }
     localStorage.setItem(KEY, JSON.stringify(verified))
     this.bc?.postMessage('changed')
-    void this.broadcastRealtime(verified, true)
     return verified
   }
 
