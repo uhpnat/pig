@@ -49,8 +49,8 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
       setRefreshing(true)
       setPull(56)
       try {
-        await run(repo.syncWithSheet('pull'))
-        toast('Đã làm mới dữ liệu từ Google Sheets! 🐷✨')
+        const synced = await run(repo.syncWithSheet('pull'))
+        if (synced) toast('Đã làm mới dữ liệu từ Google Sheets! 🐷✨')
       } finally {
         setTimeout(() => {
           setRefreshing(false)

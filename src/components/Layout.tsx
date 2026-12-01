@@ -5,17 +5,18 @@ import { CoupleChatDrawer } from '@/components/CoupleChatDrawer'
 import { FxHost, ToastHost } from '@/components/FxHost'
 import { GenderSelectDialog } from '@/components/GenderSelectDialog'
 import { PullToRefresh } from '@/components/PullToRefresh'
-import { useOnline } from '@/hooks/useStore'
+import { useOnline, useStore } from '@/hooks/useStore'
 
 const TABS = [
   { to: '/', label: 'Trang chủ', Icon: Home, end: true },
-  { to: '/journal', label: 'Nhật ký', Icon: Clock },
   { to: '/chance', label: 'Cơ hội', Icon: Sparkles },
+  { to: '/journal', label: 'Nhật ký', Icon: Clock },
   { to: '/couple', label: 'Đôi mình', Icon: Heart },
 ]
 
 export function AppFrame({ nav }: { nav: boolean }) {
   const online = useOnline()
+  const { syncError } = useStore()
   const loc = useLocation()
   const theme = ROUTE_THEME[loc.pathname] || { top: '#b8e1ff', bottom: '#fde8f1' }
   return (
@@ -37,6 +38,15 @@ export function AppFrame({ nav }: { nav: boolean }) {
           style={{ paddingTop: 'calc(6px + env(safe-area-inset-top, 0px))' }}
         >
           <WifiOff size={14} /> Ngoại tuyến – chỉ xem dữ liệu đã tải; thao tác bị tạm khoá
+        </div>
+      )}
+      {online && syncError && (
+        <div
+          role="status"
+          className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-amber-700 px-3 py-1.5 text-center text-xs font-extrabold text-white"
+          style={{ paddingTop: 'calc(6px + env(safe-area-inset-top, 0px))' }}
+        >
+          Chưa xác nhận đồng bộ với Google Sheets – đang xem bản lưu trên máy; thao tác dữ liệu bị tạm khoá
         </div>
       )}
       <PullToRefresh>

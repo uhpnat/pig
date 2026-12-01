@@ -1,22 +1,22 @@
 # Cập nhật Google Apps Script
 
-Tài liệu này hướng dẫn thay Apps Script kết nối Google Sheets để khôi phục lượt quay trong `DailyReveals` vào `AppState`, tránh app yêu cầu quay lại khi hai sheet bị lệch.
+File chuẩn của Apps Script là [google-apps-script/Code.gs](../google-apps-script/Code.gs). Nút **Sao chép mã Apps Script** trong app cũng lấy nội dung trực tiếp từ file này.
 
-## Cách cập nhật
+## Cập nhật Web App
 
 1. Mở Google Sheet đang kết nối với app.
 2. Chọn **Tiện ích mở rộng → Apps Script**.
-3. Thay toàn bộ nội dung file script hiện tại bằng mã ở dưới. Nếu đang dùng `SPREADSHEET_ID` hoặc `SECRET_PASSCODE`, điền lại giá trị tương ứng.
+3. Thay toàn bộ nội dung Code.gs bằng mã bên dưới. Điền lại SPREADSHEET_ID hoặc SECRET_PASSCODE nếu cấu hình của bạn đang cần các giá trị đó.
 4. Nhấn **Lưu**.
-5. Chọn **Triển khai → Quản lý bản triển khai**, nhấn biểu tượng chỉnh sửa ở Web App, chọn **Phiên bản mới**, rồi **Triển khai**.
-6. Nếu Google yêu cầu cấp quyền, xem lại quyền và chấp thuận để script tiếp tục truy cập Google Sheet.
-7. Mở lại app và tải lại dữ liệu. Trong lần đọc đầu tiên, script sẽ phục hồi snapshot từ các sheet rồi lưu lại vào `AppState`.
+5. Chọn **Triển khai → Quản lý bản triển khai**, sửa Web App, chọn **Phiên bản mới**, rồi **Triển khai**.
+6. Mở lại app và tải dữ liệu từ Sheet.
 
-> Cần triển khai phiên bản mới của Web App. Chỉ lưu code trong Apps Script chưa cập nhật endpoint mà app đang gọi.
+> Chỉ lưu code chưa cập nhật endpoint đang chạy; hãy triển khai phiên bản mới của Web App.
 
-## Apps Script
+## Mã nguồn
 
-```javascript// Dán vào Tiện ích mở rộng (Extensions) -> Apps Script trên file Google Sheet của riêng 2 bạn
+```javascript
+// Dán vào Tiện ích mở rộng (Extensions) -> Apps Script trên file Google Sheet của riêng 2 bạn
 var SPREADSHEET_ID = ''; // Để trống nếu mở Apps Script trực tiếp từ Google Sheet (tự động nhận diện)
 var SECRET_PASSCODE = '';
 

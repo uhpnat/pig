@@ -157,7 +157,7 @@ function readCfg(): StoredCfg {
 }
 
 /**
- * Offline-first repository backed by the user's private Google Sheet & Apps Script Web App URL.
+ * Google Sheets is the source of truth. LocalStorage is a read-only display cache when offline.
  * Zero hardcoded public sheet URLs — only users who configure their own Google Sheet or open the partner's invite link can connect.
  */
 export class LocalRepository implements Repository {
@@ -240,7 +240,9 @@ export class LocalRepository implements Repository {
     }
     const { spreadsheetId, appsScriptUrl, passcode } = readCfg()
     this.syncStatus = { ...this.syncStatus, syncing: true, lastError: null }
-    this.notify(state)
+    // Do not expose an uncommitted mutation to subscribers. Keep showing the last
+    // confirmed cache until Apps Script returns a successful write response.
+    this.notify(read())
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -347,17 +349,18 @@ export class LocalRepository implements Repository {
 
   async syncWithSheet(direction: 'push' | 'pull' = 'push', replaceLocal = false): Promise<AppState> {
     if (direction === 'pull') {
+      this.requireOnline()
       const remote = await this.pullFromSheet(true, replaceLocal)
       if (remote) return remote
-      return read()
+      throw new Error(this.syncStatus.lastError || 'Không tải được dữ liệu từ Google Sheets.')
     }
     this.requireOnline()
     // Before pushing manually, pull & merge first so we never overwrite the partner's newer messages or deposits!
-    await this.pullFromSheet(true, false)
-    if (this.endpointUrl() && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
+    const remote = await this.pullFromSheet(true, false)
+    if (!remote) throw new Error(this.syncStatus.lastError || 'Không tải được dữ liệu mới nhất từ Google Sheets.')
     const cur = read()
     const synced = await this.pushToSheet(cur, true)
-    if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể đồng bộ lên máy chủ.')
+    if (!synced) throw new Error(this.syncStatus.lastError || 'Google Sheets chưa xác nhận đồng bộ dữ liệu.')
     return cur
   }
 
@@ -403,14 +406,15 @@ export class LocalRepository implements Repository {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new Error('Bạn đang ngoại tuyến. App chỉ cho xem dữ liệu đã tải; hãy kết nối mạng để thay đổi dữ liệu.')
     }
+    if (!this.endpointUrl()) {
+      throw new Error('App chưa kết nối Google Sheets. Dữ liệu đang lưu trên máy chỉ để xem; hãy kết nối Sheet trước khi thao tác.')
+    }
   }
 
   private async runMutateSerial(fn: (s: AppState) => AppState, actorId?: MemberId): Promise<AppState> {
     this.requireOnline()
-    if (this.endpointUrl()) {
-      const remote = await this.pullFromSheet(true, false)
-      if (!remote && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
-    }
+    const remote = await this.pullFromSheet(true, false)
+    if (!remote) throw new Error(this.syncStatus.lastError || 'Không tải được dữ liệu mới nhất từ Google Sheets. Thao tác chưa được lưu.')
     const prev = read()
     const prevTopNotifId = prev.notifications[0]?.id
     const next = fn(prev)
@@ -442,9 +446,12 @@ export class LocalRepository implements Repository {
     }
 
     // 2. The shared Sheet is the online source of truth; local storage is a view cache.
-    if (this.endpointUrl()) {
+    if (this.endpointUrl() && typeof navigator !== 'undefined' && navigator.onLine) {
       const remote = await this.pullFromSheet(true, true)
       if (remote) return remote
+    }
+    if (this.endpointUrl() && this.syncStatus.lastError) {
+      this.notify(read())
     }
     const local = read()
     return local
@@ -494,8 +501,8 @@ export class LocalRepository implements Repository {
 
   async revealToday(by: Parameters<Repository['revealToday']>[0], forceReroll = false) {
     this.requireOnline()
-    const remote = await this.pullFromSheet(true, false).catch(() => null)
-    if (this.endpointUrl() && !remote && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
+    const remote = await this.pullFromSheet(true, false)
+    if (!remote) throw new Error(this.syncStatus.lastError || 'Không tải được dữ liệu mới nhất từ Google Sheets. Chưa thể quay hôm nay.')
     let cur = read()
     const tz = cur.journey?.timezone
     const today = todayIn(tz)
@@ -516,7 +523,7 @@ export class LocalRepository implements Repository {
         )
       }
       const synced = await this.pushToSheet(out.state, true, forceReroll, webPushReq)
-      if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
+      if (!synced) throw new Error(this.syncStatus.lastError || 'Google Sheets chưa xác nhận lưu lượt quay. Vui lòng tải lại dữ liệu trước khi thử tiếp.')
       this.bc?.postMessage('changed')
       this.notify(read())
     }
@@ -526,12 +533,12 @@ export class LocalRepository implements Repository {
   async resetTodayReveal() {
     this.requireOnline()
     const remote = await this.pullFromSheet(true, false)
-    if (this.endpointUrl() && !remote && this.syncStatus.lastError) throw new Error(this.syncStatus.lastError)
+    if (!remote) throw new Error(this.syncStatus.lastError || 'Không tải được dữ liệu mới nhất từ Google Sheets. Chưa thể đặt lại lượt quay.')
     const cur = read()
     const tz = cur.journey?.timezone
     const next = A.resetTodayReveal(cur, todayIn(tz))
     const synced = await this.pushToSheet(next, true, true)
-    if (this.endpointUrl() && !synced) throw new Error(this.syncStatus.lastError || 'Không thể lưu dữ liệu lên máy chủ. Vui lòng thử lại.')
+    if (!synced) throw new Error(this.syncStatus.lastError || 'Google Sheets chưa xác nhận đặt lại lượt quay. Vui lòng tải lại dữ liệu trước khi thử tiếp.')
     localStorage.setItem(KEY, JSON.stringify(next))
     this.bc?.postMessage('changed')
     return next
@@ -609,8 +616,12 @@ export class LocalRepository implements Repository {
   markNotificationsRead() { return this.mutate(A.markNotificationsRead) }
   updateSettings(p: Parameters<Repository['updateSettings']>[0]) { return this.mutate((s) => A.updateSettings(s, p)) }
   regenerateInvite() { return this.mutate((s) => A.regenerateInvite(s)) }
-  loadDemo() { return this.mutate(() => ({ ...buildDemoState(), settings: read().settings })) }
+  loadDemo() {
+    this.requireOnline()
+    return this.mutate(() => ({ ...buildDemoState(), settings: read().settings }))
+  }
   reset() {
+    this.requireOnline()
     try {
       localStorage.removeItem('piggy_role_confirmed_v2')
       localStorage.removeItem('piggy_gender_configured')

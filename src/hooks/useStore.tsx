@@ -34,6 +34,7 @@ interface StoreValue {
   goalReached: boolean
   unread: number
   unreadChat: number
+  syncError: string | null
   chatOpen: boolean
   setChatOpen: (open: boolean) => void
   motionOff: boolean
@@ -288,10 +289,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       goalReached: !!j && isGoalReached(state) && confirmed.total >= j.goal,
       unread: state.notifications.filter((n) => !n.read && isNotificationForMember(n, myMemberId, j)).length,
       unreadChat, chatOpen, setChatOpen,
+      syncError: repository.getSheetConfig().lastError,
       motionOff: prefersReducedMotion(state.settings),
       toasts, fx, toast, dismissToast, celebrate, run, syncState: setState,
     }
-  }, [state, today, toasts, fx, toast, dismissToast, celebrate, run, myMemberId, setMyMemberId, chatOpen, mutatingCount])
+  }, [state, today, toasts, fx, toast, dismissToast, celebrate, run, myMemberId, setMyMemberId, chatOpen, mutatingCount, repository])
 
   return (
     <Ctx.Provider value={value}>

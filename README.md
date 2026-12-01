@@ -59,7 +59,7 @@ Nguyên tắc: UI chỉ gọi `Repository`; mọi thay đổi dữ liệu là h�
 
 ### Cơ chế đồng bộ
 1. **Khi chạy trên máy (Vite Dev Server)**: Middleware `/api/gsheets` trong `scripts/gsheets-vite-plugin.ts` tự động đọc/ghi thẳng vào Google Sheet của bạn qua Google Sheets CLI đã xác thực, kết hợp cache `localStorage` để giao diện phản hồi tức thì (offline-first).
-2. **Khi deploy lên web tĩnh / dùng trên 2 điện thoại**: Mở file `google-apps-script/Code.gs`, dán vào mục **Tiện ích mở rộng → Apps Script** của file Google Sheet trên, bấm **Triển khai → Ứng dụng web (Web App)** và dán URL vào mục **Cơ sở dữ liệu Google Sheets** trong tab **Của chúng mình ❤️**.
+2. **Khi deploy lên web tĩnh / dùng trên 2 điện thoại**: `google-apps-script/Code.gs` là nguồn chuẩn. Nút **Sao chép mã Apps Script** trong app lấy trực tiếp nội dung từ file này; tài liệu [cập nhật Google Apps Script](docs/google-apps-script.md) được tạo bằng `npm run docs:apps-script`. Dán mã vào mục **Tiện ích mở rộng → Apps Script** của Sheet, triển khai phiên bản Web App mới, rồi nhập URL vào phần kết nối Google Sheets trong app.
 
 ## Biến môi trường
 
