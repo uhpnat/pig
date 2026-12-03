@@ -1,10 +1,17 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, CheckCheck, MessageCircleHeart, Send, X } from 'lucide-react'
+import { Check, CheckCheck, Loader2, MessageCircleHeart, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, IconButton } from '@/components/ui'
 import { fmtDateTime } from '@/domain/format'
+import type { MemberId } from '@/domain/types'
 import { useStore } from '@/hooks/useStore'
 import { beep, haptic } from '@/lib/fx'
+
+interface PendingChatMessage {
+  id: string
+  sender: MemberId
+  text: string
+}
 
 const QUICK_REPLIES = [
   'Nạp tiền heo hôm nay nha người đẹp ơi 🐷💸',
@@ -32,6 +39,7 @@ export function CoupleChatDrawer() {
 
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const [pendingMessage, setPendingMessage] = useState<PendingChatMessage | null>(null)
   const sendingRef = useRef(false)
   const [inputFocused, setInputFocused] = useState(false)
   const [vvBox, setVvBox] = useState<{
@@ -140,17 +148,21 @@ export function CoupleChatDrawer() {
 
   useEffect(() => {
     if (!chatOpen || !j) return
+    const hasUnread = messages.some((m) => m.sender !== myMemberId && !(m.readBy ?? []).includes(myMemberId))
+    if (hasUnread) {
+      void run(repo.markChatRead(myMemberId))
+    }
+  }, [chatOpen, messages.length, myMemberId, j, repo, run])
+
+  useEffect(() => {
+    if (!chatOpen || !j) return
     const t = setTimeout(() => {
       if (listRef.current) {
         listRef.current.scrollTop = listRef.current.scrollHeight
       }
     }, 30)
-    const hasUnread = messages.some((m) => m.sender !== myMemberId && !(m.readBy ?? []).includes(myMemberId))
-    if (hasUnread) {
-      void run(repo.markChatRead(myMemberId))
-    }
     return () => clearTimeout(t)
-  }, [chatOpen, messages.length, myMemberId, j, repo, run])
+  }, [chatOpen, j, messages.length, pendingMessage?.id])
 
   if (!j) return null
 
@@ -188,13 +200,14 @@ export function CoupleChatDrawer() {
   const send = (rawContent?: string) => {
     if (sendingRef.current) return
     const liveVal = rawContent !== undefined ? rawContent : (inputRef.current?.value ?? text)
-    const clean = liveVal.trim()
+    const clean = liveVal.trim().slice(0, 300)
 
     inputRef.current?.focus()
     if (!clean) return
 
     sendingRef.current = true
     setSending(true)
+    setPendingMessage({ id: `pending_${Date.now()}`, sender: myMemberId, text: clean })
     setText('')
     if (inputRef.current) {
       inputRef.current.value = ''
@@ -203,13 +216,24 @@ export function CoupleChatDrawer() {
     beep(state.settings, 'tick')
 
     void run(repo.sendChatMessage(myMemberId, clean))
-      .then(() => {
+      .then((result) => {
+        setPendingMessage(null)
+        if (!result) {
+          if (!(inputRef.current?.value ?? '').trim()) {
+            setText(clean)
+            if (inputRef.current) {
+              inputRef.current.value = clean
+            }
+          }
+          return
+        }
         if (listRef.current) {
           listRef.current.scrollTop = listRef.current.scrollHeight
         }
         inputRef.current?.focus()
       })
       .finally(() => {
+        setPendingMessage(null)
         sendingRef.current = false
         setSending(false)
       })
@@ -321,53 +345,74 @@ export function CoupleChatDrawer() {
               className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain bg-slate-50/70 px-3.5 py-2.5"
               style={{ WebkitOverflowScrolling: 'touch' }}
             >
-              {messages.length === 0 ? (
-                <div className="my-auto flex flex-col items-center justify-center py-6 text-center">
-                  <MessageCircleHeart size={38} className="text-pink-400" />
-                  <p className="mt-2 text-xs font-black text-[#1e1b4b]">
-                    Chưa có tin nhắn nào giữa hai bạn
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-bold text-slate-400">
-                    Chọn một câu nhắc nhanh hoặc gõ tin nhắn ngay bên dưới nhé! 💌
-                  </p>
-                </div>
-              ) : (
-                messages.map((m) => {
-                  const isMe = m.sender === myMemberId
-                  const senderMember = j.members[m.sender]
-                  const seenByPartner = (m.readBy ?? []).length >= 2
+              {(() => {
+                const activePending = pendingMessage && pendingMessage.sender === myMemberId ? pendingMessage : null
+                if (messages.length === 0 && !activePending) {
                   return (
-                    <div
-                      key={m.id}
-                      className={`flex items-end gap-1.5 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
-                    >
-                      {!isMe && <Avatar value={senderMember?.avatar || 'girl'} size={26} />}
-                      <div
-                        className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-left shadow-sm ${
-                          isMe
-                            ? 'rounded-br-sm bg-gradient-to-r from-indigo-600 to-pink-500 text-white'
-                            : 'rounded-bl-sm border border-white bg-white text-[#1e1b4b]'
-                        }`}
-                      >
-                        <p className="break-words text-[13.5px] font-extrabold leading-snug">{m.text}</p>
-                        <div
-                          className={`mt-1 flex items-center justify-end gap-1 text-[9.5px] font-bold ${
-                            isMe ? 'text-white/80' : 'text-slate-400'
-                          }`}
-                        >
-                          <span>{fmtDateTime(m.at, j.timezone)}</span>
-                          {isMe &&
-                            (seenByPartner ? (
-                              <CheckCheck size={12} className="text-sky-200" aria-label="Đã xem" />
-                            ) : (
-                              <Check size={11} aria-label="Đã gửi" />
-                            ))}
-                        </div>
-                      </div>
+                    <div className="my-auto flex flex-col items-center justify-center py-6 text-center">
+                      <MessageCircleHeart size={38} className="text-pink-400" />
+                      <p className="mt-2 text-xs font-black text-[#1e1b4b]">
+                        Chưa có tin nhắn nào giữa hai bạn
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-bold text-slate-400">
+                        Chọn một câu nhắc nhanh hoặc gõ tin nhắn ngay bên dưới nhé! 💌
+                      </p>
                     </div>
                   )
-                })
-              )}
+                }
+
+                return (
+                  <>
+                    {messages.map((m) => {
+                      const isMe = m.sender === myMemberId
+                      const senderMember = j.members[m.sender]
+                      const seenByPartner = (m.readBy ?? []).length >= 2
+                      return (
+                        <div
+                          key={m.id}
+                          className={`flex items-end gap-1.5 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
+                        >
+                          {!isMe && <Avatar value={senderMember?.avatar || 'girl'} size={26} />}
+                          <div
+                            className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-left shadow-sm ${
+                              isMe
+                                ? 'rounded-br-sm bg-gradient-to-r from-indigo-600 to-pink-500 text-white'
+                                : 'rounded-bl-sm border border-white bg-white text-[#1e1b4b]'
+                            }`}
+                          >
+                            <p className="break-words text-[13.5px] font-extrabold leading-snug">{m.text}</p>
+                            <div
+                              className={`mt-1 flex items-center justify-end gap-1 text-[9.5px] font-bold ${
+                                isMe ? 'text-white/80' : 'text-slate-400'
+                              }`}
+                            >
+                              <span>{fmtDateTime(m.at, j.timezone)}</span>
+                              {isMe &&
+                                (seenByPartner ? (
+                                  <CheckCheck size={12} className="text-sky-200" aria-label="Đã xem" />
+                                ) : (
+                                  <Check size={11} aria-label="Đã gửi" />
+                                ))}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+
+                    {activePending && (
+                      <div key={activePending.id} className="flex flex-row-reverse items-end gap-1.5 opacity-80">
+                        <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-gradient-to-r from-indigo-600 to-pink-500 px-3.5 py-2 text-left text-white shadow-sm">
+                          <p className="break-words text-[13.5px] font-extrabold leading-snug">{activePending.text}</p>
+                          <div className="mt-1 flex items-center justify-end gap-1 text-[9.5px] font-bold text-white/85">
+                            <Loader2 size={11} className="animate-spin" aria-hidden />
+                            <span>Đang gửi…</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )
+              })()}
             </div>
 
             {/* 3. Bottom Composer Dock — Flush 0px on top of the keyboard! */}
@@ -377,10 +422,11 @@ export function CoupleChatDrawer() {
                   <button
                     key={qr}
                     type="button"
+                    disabled={sending}
                     onTouchStart={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => send(qr)}
-                    className="shrink-0 cursor-pointer rounded-full border border-indigo-100 bg-indigo-50/90 px-2.5 py-1 text-[10.5px] font-black text-indigo-700 active:scale-95"
+                    className="shrink-0 cursor-pointer rounded-full border border-indigo-100 bg-indigo-50/90 px-2.5 py-1 text-[10.5px] font-black text-indigo-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {qr}
                   </button>
