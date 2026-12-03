@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest'
-import { confirmContribution, createInitialState, revealToday, saveJourney, addContribution, resetTodayReveal, drawChance, drawFortune, useFortuneCard } from './actions'
+import { confirmContribution, createInitialState, revealToday, saveJourney, addContribution, resetTodayReveal, drawChance, drawFortune, pickFortuneCardTemplate, useFortuneCard } from './actions'
 import { generateDailyAmounts, monthlyBudget, plannedShares, previewPlan, seededRand } from './engine'
 import { defaultJourney, buildDemoState } from './seed'
 import { confirmedTotals, currentStreak, progressPct, getMonthlyAdjustments } from './stats'
@@ -200,6 +200,48 @@ describe('chance & fortune system', () => {
     expect(s.fortuneCards?.find((c) => c.id === resB.card.id)?.used).toBe(true)
     // Cannot reuse already used card
     expect(() => useFortuneCard(s, resB.card.id, 'b', 'a', '2026-03-01')).toThrow(/sử dụng/)
+  })
+
+  it('treats multiplier cards as 1 of 3 fortune slots with weighted multiplier rates', () => {
+    const seq = (values: number[]) => {
+      let i = 0
+      return () => values[i++] ?? 0
+    }
+
+    expect(pickFortuneCardTemplate(seq([0.0, 0.1])).multiplier).toBe(1.25)
+    expect(pickFortuneCardTemplate(seq([0.1, 0.5])).multiplier).toBe(1.5)
+    expect(pickFortuneCardTemplate(seq([0.2, 0.8])).multiplier).toBe(1.8)
+    expect(pickFortuneCardTemplate(seq([0.3, 0.95])).multiplier).toBe(2.0)
+    expect(pickFortuneCardTemplate(seq([0.5])).effect).toBe('swap')
+    expect(pickFortuneCardTemplate(seq([0.8])).effect).toBe('sweet_reward')
+
+    const rand = seededRand(42)
+    const slotCounts = { multiplier: 0, swap: 0, sweet_reward: 0 }
+    const multCounts = { '1.25': 0, '1.5': 0, '1.8': 0, '2': 0 }
+    const draws = 3000
+    for (let i = 0; i < draws; i++) {
+      const card = pickFortuneCardTemplate(rand)
+      slotCounts[card.effect]++
+      if (card.effect === 'multiplier' && card.multiplier) {
+        multCounts[String(card.multiplier) as keyof typeof multCounts]++
+      }
+    }
+
+    expect(slotCounts.multiplier / draws).toBeGreaterThan(0.28)
+    expect(slotCounts.multiplier / draws).toBeLessThan(0.39)
+    expect(slotCounts.swap / draws).toBeGreaterThan(0.28)
+    expect(slotCounts.swap / draws).toBeLessThan(0.39)
+    expect(slotCounts.sweet_reward / draws).toBeGreaterThan(0.28)
+    expect(slotCounts.sweet_reward / draws).toBeLessThan(0.39)
+
+    expect(multCounts['1.25']).toBeGreaterThan(multCounts['1.5'])
+    expect(multCounts['1.5']).toBeGreaterThan(multCounts['1.8'])
+    expect(multCounts['1.8']).toBeGreaterThan(multCounts['2'])
+
+    const s = saveJourney(createInitialState(), J())
+    const drawn = drawFortune(s, 'a', '2026-03-01', '2026-03-01T10:00:00Z', seq([0.1, 0.95]))
+    expect(drawn.card.effect).toBe('multiplier')
+    expect(drawn.card.multiplier).toBe(2.0)
   })
 })
 

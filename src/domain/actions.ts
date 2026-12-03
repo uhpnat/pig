@@ -611,16 +611,19 @@ export function drawChance(
   return { nextState: s, event }
 }
 
-const FORTUNE_CARD_TEMPLATES: {
+export interface FortuneCardTemplate {
   effect: FortuneEffect
   name: string
   description: string
   icon: string
   multiplier?: number
-}[] = [
+}
+
+const FORTUNE_MULTIPLIER_TIERS: (FortuneCardTemplate & { weight: number })[] = [
   {
     effect: 'multiplier',
     multiplier: 1.25,
+    weight: 45,
     name: '⚡ Đòn Bẩy x1.25',
     description: 'Kích hoạt nhân 1.25 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
     icon: '⚡',
@@ -628,6 +631,7 @@ const FORTUNE_CARD_TEMPLATES: {
   {
     effect: 'multiplier',
     multiplier: 1.5,
+    weight: 30,
     name: '🔥 Đòn Bẩy x1.5',
     description: 'Kích hoạt nhân 1.5 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
     icon: '🔥',
@@ -635,6 +639,7 @@ const FORTUNE_CARD_TEMPLATES: {
   {
     effect: 'multiplier',
     multiplier: 1.8,
+    weight: 15,
     name: '🚀 Đòn Bẩy x1.8',
     description: 'Kích hoạt nhân 1.8 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
     icon: '🚀',
@@ -642,29 +647,58 @@ const FORTUNE_CARD_TEMPLATES: {
   {
     effect: 'multiplier',
     multiplier: 2.0,
+    weight: 10,
     name: '🌟 Đòn Bẩy x2.0',
     description: 'Cực phẩm! Kích hoạt nhân đôi (x2) tiền đóng trong ngày của người ấy hoặc chính mình!',
     icon: '🌟',
   },
-  {
+]
+
+const FORTUNE_SPECIAL_TEMPLATES: Record<Exclude<FortuneEffect, 'multiplier'>, FortuneCardTemplate> = {
+  swap: {
     effect: 'swap',
     name: '🔄 Hoán Đổi Định Mệnh',
     description: 'Đổi số tiền mở quỹ ngày hôm nay với đối phương nếu đối phương bốc trúng số to hơn!',
     icon: '🔄',
   },
-  {
+  sweet_reward: {
     effect: 'sweet_reward',
     name: '☕ Đặc Quyền Vòi Vĩnh',
     description: 'Bắt người yêu phải mua cho bạn 1 ly trà sữa / cà phê hoặc mát-xa 15 phút!',
     icon: '☕',
   },
-]
+}
+
+const FORTUNE_CARD_SLOTS: readonly FortuneEffect[] = ['multiplier', 'swap', 'sweet_reward']
+
+/** Picks a fortune card template from 3 equal slots, rolling weighted tiers for multiplier cards. */
+export function pickFortuneCardTemplate(rand: () => number = Math.random): FortuneCardTemplate {
+  const clampRoll = (v: number) => Math.min(0.999999999, Math.max(0, v))
+  const slot = FORTUNE_CARD_SLOTS[Math.floor(clampRoll(rand()) * FORTUNE_CARD_SLOTS.length)]
+
+  if (slot !== 'multiplier') {
+    return FORTUNE_SPECIAL_TEMPLATES[slot]
+  }
+
+  const totalWeight = FORTUNE_MULTIPLIER_TIERS.reduce((sum, tier) => sum + tier.weight, 0)
+  let remaining = clampRoll(rand()) * totalWeight
+  for (const tier of FORTUNE_MULTIPLIER_TIERS) {
+    remaining -= tier.weight
+    if (remaining < 0) {
+      const { weight: _weight, ...template } = tier
+      return template
+    }
+  }
+  const { weight: _weight, ...fallback } = FORTUNE_MULTIPLIER_TIERS[FORTUNE_MULTIPLIER_TIERS.length - 1]
+  return fallback
+}
 
 export function drawFortune(
   state: AppState,
   member: MemberId,
   today: string,
   now = new Date().toISOString(),
+  rand: () => number = Math.random,
 ): { nextState: AppState; card: FortuneCard } {
   const s = clone(state)
   const j = requireJourney(s)
@@ -678,7 +712,7 @@ export function drawFortune(
     throw new DomainError('FORTUNE_LIMIT_REACHED', 'Bạn đã dùng hết 5 lượt Thẻ Khí Vận của tháng này rồi!')
   }
 
-  const template = FORTUNE_CARD_TEMPLATES[Math.floor(Math.random() * FORTUNE_CARD_TEMPLATES.length)]
+  const template = pickFortuneCardTemplate(rand)
   const card: FortuneCard = {
     id: uid('ftn'),
     member,
