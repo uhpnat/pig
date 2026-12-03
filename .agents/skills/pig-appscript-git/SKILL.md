@@ -59,6 +59,7 @@ Use this skill for work in this repository. Start by reading `AGENTS.md`, this f
 
 ## Task update log
 
+- 2026-12-03 — Aligned the Chance/Fortune unit test with 2/2 pending confirmation and bidirectional Chance transfers, bringing the test suite to 19/19 passing; test-only updates do not require Apps Script redeployment.
 - 2026-12-03 — Excluded Chance transfers and Fortune multiplier `contributionBonus` from `monthRevealed` using `chanceEvents` & `fortuneCards` rather than extra fields on `Reveal`, because `Code.gs` reconciles `DailyReveals` rows back into `state.reveals` on `doGet`.
 - 2026-12-03 — Grouped Fortune multiplier cards into one equal card-type slot with weighted tier rolls and deterministic `rand` injection for domain draw helpers and unit tests; domain-only card probability updates do not require Apps Script redeployment.
 - 2026-12-01 — Added explicit workflow to re-review and update this skill after each completed repository task; documented Apps Script redeploy decisions and cache-versus-source-of-truth invariants.

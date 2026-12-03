@@ -167,15 +167,23 @@ describe('demo + stats', () => {
 })
 
 describe('chance & fortune system', () => {
-  it('enforces 1 chance per couple per day, opener always positive with symmetrical partner impact, and max 5 per month', () => {
+  it('enforces 1 chance per couple per day while awaiting 2/2 confirmation, symmetrical impact, and single-use fortune cards', () => {
     let s = saveJourney(createInitialState(), J())
+
+    // Blocked before today's daily reveal exists
+    expect(() => drawChance(s, 'a', '2026-03-01')).toThrow(/chờ xác nhận 2\/2/)
+
+    // Reveal today's contributions so both are pending 2/2 confirmation
+    s = revealToday(s, '2026-03-01', 'a', seededRand(1)).state
+
     // 1st draw on 2026-03-01 by member 'a' succeeds
     const res1 = drawChance(s, 'a', '2026-03-01')
     s = res1.nextState
-    expect(res1.event.amount).toBeGreaterThan(0) // Opener is ALWAYS positive!
-    expect(res1.event.amount).toBeGreaterThanOrEqual(20000)
+    const openerDelta = res1.event.transfer === 'opener_to_partner' ? -res1.event.amount : res1.event.amount
+    expect(res1.event.amount).toBeGreaterThan(0)
     expect(res1.event.amount).toBeLessThanOrEqual(100000)
     expect(res1.event.partner).toBe('b')
+    expect(s.contributions.every((c) => c.amount >= 0)).toBe(true)
 
     // 2nd draw by member 'a' on same day throws DAILY_DRAW_REACHED
     expect(() => drawChance(s, 'a', '2026-03-01')).toThrow(/Hôm nay bạn đã mở/)
@@ -183,11 +191,11 @@ describe('chance & fortune system', () => {
     // Member 'b' trying to draw Chance on same day is blocked (only 1 person in couple per day), but does NOT lose quota!
     expect(() => drawChance(s, 'b', '2026-03-01')).toThrow(/đã mở Thẻ Cơ Hội/)
 
-    // Symmetrical monthly adjustments: opener 'a' has +amount, partner 'b' has -amount
+    // Symmetrical monthly adjustments match transfer direction and sum to zero
     const adj = getMonthlyAdjustments(s, '2026-03')
-    expect(adj.a.chanceNet).toBe(res1.event.amount)
-    expect(adj.b.chanceNet).toBe(-res1.event.amount)
-    expect(adj.a.chanceNet + adj.b.chanceNet).toBe(0) // Perfectly symmetrical!
+    expect(adj.a.chanceNet).toBe(openerDelta)
+    expect(adj.b.chanceNet).toBe(-openerDelta)
+    expect(adj.a.chanceNet + adj.b.chanceNet).toBe(0)
 
     // Member 'b' CAN still draw Fortune on 2026-03-01
     const resB = drawFortune(s, 'b', '2026-03-01')
@@ -200,6 +208,13 @@ describe('chance & fortune system', () => {
     expect(s.fortuneCards?.find((c) => c.id === resB.card.id)?.used).toBe(true)
     // Cannot reuse already used card
     expect(() => useFortuneCard(s, resB.card.id, 'b', 'a', '2026-03-01')).toThrow(/sử dụng/)
+
+    // Once at least one daily contribution is confirmed 2/2, fortune cards cannot be used today
+    const contribA = s.contributions.find((c) => c.date === '2026-03-01' && c.member === 'a')!
+    s = confirmContribution(s, contribA.id)
+    const resA = drawFortune(s, 'a', '2026-03-01')
+    s = resA.nextState
+    expect(() => useFortuneCard(s, resA.card.id, 'a', 'b', '2026-03-01')).toThrow(/chờ xác nhận 2\/2/)
   })
 
   it('treats multiplier cards as 1 of 3 fortune slots with weighted multiplier rates', () => {
