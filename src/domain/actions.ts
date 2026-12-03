@@ -176,7 +176,15 @@ export function revealToday(state: AppState, date: string, by: MemberId, rand: (
   if (isGoalReached(recoveredState)) throw new DomainError('GOAL_REACHED', 'Mục tiêu đã hoàn thành, không cần mở thêm nữa.')
 
   const s = clone(recoveredState)
-  const { amounts, metadata } = generateDailyAmounts({ journey: j, date, reveals: s.reveals, contributions: s.contributions, rand })
+  const { amounts, metadata } = generateDailyAmounts({
+    journey: j,
+    date,
+    reveals: s.reveals,
+    contributions: s.contributions,
+    chanceEvents: s.chanceEvents,
+    fortuneCards: s.fortuneCards,
+    rand,
+  })
   const reveal: Reveal = { id: uid('rv'), date, initiatedBy: by, status: 'revealed', amounts, metadata, createdAt: now }
   s.reveals.push(reveal)
   const names = j.members
@@ -767,6 +775,7 @@ export function useFortuneCard(
   card.used = true
   card.usedAt = now
   card.usedOn = targetMember
+  card.usedDate = today
 
   const memberName = j.members[member].name
   const targetName = j.members[targetMember].name
@@ -790,6 +799,7 @@ export function useFortuneCard(
     targetContribution.confirmationResetAt = now
     todayReveal.amounts[targetMember] += bonus
     todayReveal.updatedAt = now
+    card.contributionBonus = bonus
     // New multiplier effects are included in the contribution itself, not
     // counted as a separate virtual amount in the savings total.
     card.appliedBonus = 0

@@ -191,6 +191,10 @@ export interface FortuneCard {
   used: boolean
   usedAt?: string
   usedOn?: MemberId
+  /** Local reveal date (YYYY-MM-DD) the card was applied to. */
+  usedDate?: string
+  /** Multiplier bonus added directly to that day's reveal/contribution (excluded from monthly budget clawback). */
+  contributionBonus?: number
   /** Legacy virtual multiplier bonus; new multipliers are added to the contribution itself. */
   appliedBonus?: number
 }

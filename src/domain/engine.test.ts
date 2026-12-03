@@ -1,6 +1,6 @@
-﻿import { describe, expect, it } from 'vitest'
+﻿import { describe, expect, it, vi } from 'vitest'
 import { confirmContribution, createInitialState, revealToday, saveJourney, addContribution, resetTodayReveal, drawChance, drawFortune, pickFortuneCardTemplate, useFortuneCard } from './actions'
-import { generateDailyAmounts, monthlyBudget, plannedShares, previewPlan, seededRand } from './engine'
+import { generateDailyAmounts, monthRevealed, monthlyBudget, plannedShares, previewPlan, seededRand } from './engine'
 import { defaultJourney, buildDemoState } from './seed'
 import { confirmedTotals, currentStreak, progressPct, getMonthlyAdjustments } from './stats'
 import { addDays } from './format'
@@ -242,6 +242,98 @@ describe('chance & fortune system', () => {
     const drawn = drawFortune(s, 'a', '2026-03-01', '2026-03-01T10:00:00Z', seq([0.1, 0.95]))
     expect(drawn.card.effect).toBe('multiplier')
     expect(drawn.card.multiplier).toBe(2.0)
+  })
+
+  it('keeps Chance and Fortune multiplier effects from being clawed back at month end', () => {
+    const seq = (values: number[]) => {
+      let i = 0
+      return () => values[i++] ?? 0
+    }
+
+    const j = { ...J(), monthlyBudgetOverride: 3_000_000 }
+    let s = saveJourney(createInitialState(), j)
+    const rand = seededRand(7)
+    let chanceAmount = 0
+    let fortuneBonus = 0
+
+    for (let d = 0; d < 31; d++) {
+      const date = addDays('2026-03-01', d)
+      s = revealToday(s, date, 'a', rand).state
+
+      if (d === 9) {
+        const rolls = [0.5, 0.1, 0]
+        let idx = 0
+        const spy = vi.spyOn(Math, 'random').mockImplementation(() => rolls[idx++] ?? 0)
+        try {
+          const chanceRes = drawChance(s, 'a', date)
+          s = chanceRes.nextState
+          chanceAmount = chanceRes.event.amount
+        } finally {
+          spy.mockRestore()
+        }
+      }
+
+      if (d === 14) {
+        const fortuneRes = drawFortune(s, 'a', date, `${date}T08:00:00Z`, seq([0.1, 0.95]))
+        s = useFortuneCard(fortuneRes.nextState, fortuneRes.card.id, 'a', 'b', date)
+        fortuneBonus = s.fortuneCards?.find((c) => c.id === fortuneRes.card.id)?.contributionBonus ?? 0
+      }
+    }
+
+    expect(chanceAmount).toBeGreaterThan(0)
+    expect(fortuneBonus).toBeGreaterThan(0)
+
+    const totals = s.contributions.reduce(
+      (acc, c) => {
+        acc[c.member] += c.amount
+        return acc
+      },
+      { a: 0, b: 0 },
+    )
+
+    expect(totals.a).toBe(2_000_000 - chanceAmount)
+    expect(totals.b).toBe(1_000_000 + chanceAmount + fortuneBonus)
+  })
+
+  it('recovers exact pre-card reveal amounts in monthRevealed regardless of card order', () => {
+    const seq = (values: number[]) => {
+      let i = 0
+      return () => values[i++] ?? 0
+    }
+    const date = '2026-03-05'
+    const nextDate = '2026-03-06'
+    const j = { ...J(), monthlyBudgetOverride: 3_000_000 }
+
+    // Order 1: Chance (A -> B) before Fortune (x1.5 on B)
+    let s1 = revealToday(saveJourney(createInitialState(), j), date, 'a', seededRand(3)).state
+    const base1 = { ...s1.reveals[0].amounts }
+    const f1 = drawFortune(s1, 'a', date, `${date}T08:00:00Z`, seq([0.1, 0.5]))
+    s1 = f1.nextState
+    const rolls1 = [0.25, 0.1, 0]
+    let i1 = 0
+    const spy1 = vi.spyOn(Math, 'random').mockImplementation(() => rolls1[i1++] ?? 0)
+    try {
+      s1 = drawChance(s1, 'a', date).nextState
+    } finally {
+      spy1.mockRestore()
+    }
+    s1 = useFortuneCard(s1, f1.card.id, 'a', 'b', date)
+    expect(monthRevealed(s1.reveals, nextDate, s1.chanceEvents, s1.fortuneCards)).toEqual(base1)
+
+    // Order 2: Fortune (x1.5 on B) before Chance (B -> A)
+    let s2 = revealToday(saveJourney(createInitialState(), j), date, 'a', seededRand(3)).state
+    const base2 = { ...s2.reveals[0].amounts }
+    const f2 = drawFortune(s2, 'a', date, `${date}T08:00:00Z`, seq([0.1, 0.5]))
+    s2 = useFortuneCard(f2.nextState, f2.card.id, 'a', 'b', date)
+    const rolls2 = [0.25, 0.9, 0]
+    let i2 = 0
+    const spy2 = vi.spyOn(Math, 'random').mockImplementation(() => rolls2[i2++] ?? 0)
+    try {
+      s2 = drawChance(s2, 'a', date).nextState
+    } finally {
+      spy2.mockRestore()
+    }
+    expect(monthRevealed(s2.reveals, nextDate, s2.chanceEvents, s2.fortuneCards)).toEqual(base2)
   })
 })
 

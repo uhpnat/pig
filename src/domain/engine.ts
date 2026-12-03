@@ -1,5 +1,5 @@
 ﻿import { addDays, daysInMonth, diffDays } from './format'
-import type { Contribution, Journey, MemberId, Reveal, RevealMetadata } from './types'
+import type { ChanceEvent, Contribution, FortuneCard, Journey, MemberId, Reveal, RevealMetadata } from './types'
 
 export const ROUND_STEP = 1000
 export const ALGORITHM = 'bounded-v1'
@@ -89,6 +89,8 @@ export interface RevealInput {
   date: string
   reveals: Reveal[]
   contributions: Contribution[]
+  chanceEvents?: ChanceEvent[]
+  fortuneCards?: FortuneCard[]
   /** uniform random in [0,1); injected so the engine is testable and swappable with server RNG */
   rand: () => number
 }
@@ -105,15 +107,43 @@ export function committedTotal(contributions: Contribution[]): number {
   return contributions.filter((c) => c.status !== 'voided').reduce((s, c) => s + c.amount, 0)
 }
 
-export function monthRevealed(reveals: Reveal[], date: string): Record<MemberId, number> {
+export function monthRevealed(
+  reveals: Reveal[],
+  date: string,
+  chanceEvents: ChanceEvent[] = [],
+  fortuneCards: FortuneCard[] = [],
+): Record<MemberId, number> {
   const month = date.slice(0, 7)
   const out = { a: 0, b: 0 }
+  const revealedDates = new Set<string>()
   for (const r of reveals) {
     if (r.date.slice(0, 7) === month && r.date !== date) {
       out.a += r.amounts.a
       out.b += r.amounts.b
+      revealedDates.add(r.date)
     }
   }
+
+  // Strip in-day Chance transfers and Fortune multiplier bonuses so subsequent days
+  // do not claw back card outcomes toward the monthly salary ratio.
+  for (const e of chanceEvents) {
+    if (!e.transfer || !revealedDates.has(e.date)) continue
+    const partner: MemberId = e.partner || (e.member === 'a' ? 'b' : 'a')
+    const openerDelta = e.transfer === 'opener_to_partner' ? -e.amount : e.amount
+    out[e.member] -= openerDelta
+    out[partner] += openerDelta
+  }
+
+  for (const f of fortuneCards) {
+    if (!f.used || f.effect !== 'multiplier' || (f.contributionBonus ?? 0) <= 0) continue
+    const appliedDate = f.usedDate || (f.usedAt ? f.usedAt.slice(0, 10) : f.date)
+    if (!revealedDates.has(appliedDate)) continue
+    const target: MemberId = f.usedOn || f.member
+    out[target] -= f.contributionBonus!
+  }
+
+  out.a = Math.max(0, out.a)
+  out.b = Math.max(0, out.b)
   return out
 }
 
@@ -127,11 +157,11 @@ export function monthRevealed(reveals: Reveal[], date: string): Record<MemberId,
  *  - confirmed history is never touched.
  */
 export function generateDailyAmounts(input: RevealInput): RevealResult {
-  const { journey: j, date, reveals, contributions, rand } = input
+  const { journey: j, date, reveals, contributions, chanceEvents, fortuneCards, rand } = input
   const shares = plannedShares(j)
   const budget = monthlyBudget(j)
   const monthBudget = { a: Math.round(budget * shares.a), b: Math.round(budget * shares.b) }
-  const used = monthRevealed(reveals, date)
+  const used = monthRevealed(reveals, date, chanceEvents, fortuneCards)
 
   const goalLeft = Math.max(0, j.goal - committedTotal(contributions))
   const monthDaysLeft = daysInMonth(date) - Number(date.slice(8, 10)) + 1
