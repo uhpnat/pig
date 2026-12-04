@@ -59,6 +59,7 @@ Use this skill for work in this repository. Start by reading `AGENTS.md`, this f
 
 ## Task update log
 
+- 2026-12-04 — Added automatic recovery of `contributionBonus` and `usedDate` in `recoverMissingReveals` (and preservation in `mergeStates`) for pre-upgrade used multiplier cards using activity/notification logs with a safe reveal-amount fallback; client-only change requires no Apps Script redeployment.
 - 2026-12-04 — Unified Chance & Fortune breakdowns into aligned 2-column per-person cards on `MonthSummaryCard` and `ChancePage` using consistent color cues (green = decrease, rose/violet = increase); UI-only change requires no Apps Script redeployment.
 - 2026-12-04 — Separated `fortuneIncrease` (including `contributionBonus`) for UI display from legacy `fortuneBonus` (`appliedBonus`) in `getMonthlyAdjustments` so Home and Chance summaries show Fortune gains without double-counting confirmed month totals; client-only change requires no Apps Script redeployment.
 - 2026-12-03 — Added an ephemeral "Đang gửi…" chat bubble in `CoupleChatDrawer` during remote confirmation, clearing and restoring unsent input on failure without mutating confirmed `state.messages`; UI-only change requires no Apps Script redeployment.

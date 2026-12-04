@@ -1,5 +1,5 @@
 import { todayIn } from './format'
-import type { AppState, MemberId, Reveal } from './types'
+import type { AppState, FortuneCard, MemberId, Reveal } from './types'
 
 /**
  * Older or partially written AppState snapshots can retain the reveal activity and
@@ -120,5 +120,69 @@ export function recoverMissingReveals(state: AppState): AppState {
     knownDates.add(date)
   }
 
-  return reveals.length === (state.reveals ?? []).length ? state : { ...state, reveals }
+  const parseMultiplierIncrease = (text?: string): number | null => {
+    const match = text?.match(/\(tăng\s+([\d.,]+)\s*đ\)/i)
+    if (!match) return null
+    const value = Number(match[1].replace(/\D/g, ''))
+    return Number.isFinite(value) && value > 0 ? value : null
+  }
+
+  let fortuneChanged = false
+  const fortuneCards: FortuneCard[] = (state.fortuneCards ?? []).map((card) => {
+    if (
+      !card.used ||
+      card.effect !== 'multiplier' ||
+      card.contributionBonus !== undefined ||
+      (card.appliedBonus ?? 0) !== 0 ||
+      !card.usedAt
+    ) {
+      return card
+    }
+
+    const usedDate = card.usedDate || todayIn(state.journey?.timezone, new Date(card.usedAt))
+    const matchedActivity = (state.activity ?? []).find(
+      (a) => a.at === card.usedAt || (closeTo(a.at, card.usedAt!) && a.title.includes(card.name)),
+    )
+    let recoveredBonus = parseMultiplierIncrease(matchedActivity?.description)
+
+    if (recoveredBonus === null) {
+      const matchedNotification = (state.notifications ?? []).find(
+        (n) => n.at === card.usedAt || (closeTo(n.at, card.usedAt!) && n.title.includes(card.name)),
+      )
+      recoveredBonus = parseMultiplierIncrease(matchedNotification?.message)
+    }
+
+    if (recoveredBonus === null && card.multiplier && card.multiplier > 1) {
+      const target: MemberId = card.usedOn || card.member
+      const reveal = reveals.find((r) => r.date === usedDate && r.amounts[target] > 0)
+      const hasChanceOnDay = (state.chanceEvents ?? []).some((e) => e.date === usedDate)
+      const otherUsedMultiplierSameDay = (state.fortuneCards ?? []).some(
+        (other) =>
+          other.id !== card.id &&
+          other.used &&
+          other.effect === 'multiplier' &&
+          (other.usedOn || other.member) === target &&
+          (other.usedDate || (other.usedAt ? todayIn(state.journey?.timezone, new Date(other.usedAt)) : '')) === usedDate,
+      )
+      if (reveal && !hasChanceOnDay && !otherUsedMultiplierSameDay) {
+        const estimatedBase = Math.round(reveal.amounts[target] / card.multiplier)
+        const inferred = reveal.amounts[target] - estimatedBase
+        if (inferred > 0) recoveredBonus = inferred
+      }
+    }
+
+    if (recoveredBonus !== null && recoveredBonus > 0) {
+      fortuneChanged = true
+      return { ...card, usedDate, contributionBonus: recoveredBonus }
+    }
+    return card
+  })
+
+  const revealsChanged = reveals.length !== (state.reveals ?? []).length
+  if (!revealsChanged && !fortuneChanged) return state
+  return {
+    ...state,
+    ...(revealsChanged ? { reveals } : {}),
+    ...(fortuneChanged ? { fortuneCards } : {}),
+  }
 }

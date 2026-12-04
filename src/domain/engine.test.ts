@@ -356,5 +356,71 @@ describe('chance & fortune system', () => {
     }
     expect(monthRevealed(s2.reveals, nextDate, s2.chanceEvents, s2.fortuneCards)).toEqual(base2)
   })
+
+  it('recovers contributionBonus and usedDate for pre-upgrade used multiplier cards', () => {
+    const s = saveJourney(createInitialState(), { ...J(), timezone: 'Asia/Ho_Chi_Minh' })
+    s.journey!.members.a.name = 'Phú'
+    s.fortuneCards = [
+      {
+        id: 'ftn_lw5coeglyjtu',
+        member: 'b',
+        date: '2026-12-02',
+        effect: 'multiplier',
+        multiplier: 1.8,
+        name: '🚀 Đòn Bẩy x1.8',
+        description: 'Kích hoạt nhân 1.8 lần tiền đóng trong ngày của người yêu (hoặc bản thân)!',
+        icon: '🚀',
+        acquiredAt: '2026-12-02T00:54:44.706Z',
+        used: true,
+        usedAt: '2026-12-03T01:36:12.507Z',
+        usedOn: 'a',
+        appliedBonus: 0,
+      },
+    ]
+    s.activity = [
+      {
+        id: 'act_legacy_fortune',
+        at: '2026-12-03T01:36:12.507Z',
+        type: 'system',
+        title: 'Bé heo kích hoạt 🚀 Đòn Bẩy x1.8',
+        description: 'Kích hoạt nhân 1.8 lần tiền đóng! Phú góp 79.200đ hôm nay (tăng 35.200đ). Khoản góp cần xác nhận lại 2/2.',
+        status: 'done',
+      },
+    ]
+
+    const recovered = recoverMissingReveals(s)
+    expect(recovered.fortuneCards?.[0].usedDate).toBe('2026-12-03')
+    expect(recovered.fortuneCards?.[0].contributionBonus).toBe(35200)
+
+    const adj = getMonthlyAdjustments(recovered, '2026-12')
+    expect(adj.a.fortuneIncrease).toBe(35200)
+    expect(adj.a.fortuneBonus).toBe(0)
+
+    // Fallback when activity & notifications were trimmed, using the day's reveal amount
+    const noLogsState = saveJourney(createInitialState(), { ...J(), timezone: 'Asia/Ho_Chi_Minh' })
+    noLogsState.fortuneCards = [{ ...s.fortuneCards[0] }]
+    noLogsState.reveals = [
+      {
+        id: 'rv_dec03',
+        date: '2026-12-03',
+        initiatedBy: 'a',
+        status: 'revealed',
+        amounts: { a: 79200, b: 50000 },
+        metadata: {
+          algorithm: 'bounded-v1',
+          source: 'local-demo',
+          daysLeft: 29,
+          remaining: { a: 1000000, b: 1000000 },
+          bounds: { a: [0, 100000], b: [0, 100000] },
+          monthBudget: { a: 2000000, b: 1000000 },
+        },
+        createdAt: '2026-12-03T00:30:00.000Z',
+      },
+    ]
+
+    const fallbackRecovered = recoverMissingReveals(noLogsState)
+    expect(fallbackRecovered.fortuneCards?.[0].usedDate).toBe('2026-12-03')
+    expect(fallbackRecovered.fortuneCards?.[0].contributionBonus).toBe(35200)
+  })
 })
 

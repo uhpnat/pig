@@ -213,7 +213,12 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
     if (!prev) {
       fortuneMap.set(f.id, f)
     } else {
-      fortuneMap.set(f.id, f.used ? f : prev.used ? prev : f)
+      const winner = f.used ? f : prev.used ? prev : f
+      fortuneMap.set(f.id, {
+        ...winner,
+        usedDate: winner.usedDate ?? prev.usedDate ?? f.usedDate,
+        contributionBonus: winner.contributionBonus ?? prev.contributionBonus ?? f.contributionBonus,
+      })
     }
   }
   const fortuneCards = [...fortuneMap.values()].sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).slice(0, 80)
