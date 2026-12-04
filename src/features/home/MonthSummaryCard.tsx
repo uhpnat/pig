@@ -108,30 +108,57 @@ export function MonthSummaryCard({
           👧 {memberFemale.name}: {vnd(moneyFemale)} ({pctFemale.toFixed(0)}%)
         </span>
       </div>
-      {(adjMale || adjFemale) ? (
-        <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-purple-700">
-          <span>Tăng từ Khí Vận:</span>
-          <span>
-            {memberMale.name}: {adjMale && adjMale > 0 ? `+${vnd(adjMale)}` : adjMale ? `-${vnd(Math.abs(adjMale))}` : '0đ'} ·{' '}
-            {memberFemale.name}: {adjFemale && adjFemale > 0 ? `+${vnd(adjFemale)}` : adjFemale ? `-${vnd(Math.abs(adjFemale))}` : '0đ'}
-          </span>
-        </div>
-      ) : null}
-      {(chanceMale || chanceFemale) ? (
-        <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-indigo-700">
-          <span>🎲 Điều chuyển Cơ Hội:</span>
-          <span>
-            {memberMale.name}: {chanceMale < 0 ? `−${vnd(Math.abs(chanceMale))}` : `+${vnd(chanceMale)}`} ·{' '}
-            {memberFemale.name}: {chanceFemale < 0 ? `−${vnd(Math.abs(chanceFemale))}` : `+${vnd(chanceFemale)}`}
-          </span>
-        </div>
-      ) : null}
       {(chanceMale || chanceFemale || adjMale || adjFemale) ? (
-        <p className="mt-0.5 text-[9px] font-semibold text-slate-500">
-          {(chanceMale || chanceFemale)
-            ? 'Số góp tháng sẽ cập nhật sau khi cả hai xác nhận 2/2; điều chuyển không làm đổi tổng quỹ.'
-            : 'Số tiền tăng từ Khí Vận sẽ cộng vào heo tháng sau khi cả hai xác nhận 2/2.'}
-        </p>
+        <div className="mt-2 rounded-xl border border-indigo-100/80 bg-white/80 p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">
+              Biến động tiền góp từ thẻ
+            </span>
+            <span className="text-[9.5px] font-bold text-slate-400">
+              Duyệt 2/2 để vào quỹ
+            </span>
+          </div>
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+            {[
+              {
+                name: memberMale.name,
+                chance: chanceMale,
+                fortune: adjMale ?? 0,
+                boxClass: 'border-sky-100 bg-sky-50/45',
+              },
+              {
+                name: memberFemale.name,
+                chance: chanceFemale,
+                fortune: adjFemale ?? 0,
+                boxClass: 'border-pink-100 bg-pink-50/45',
+              },
+            ].map((col) => (
+              <div key={col.name} className={`rounded-lg border px-2 py-1.5 ${col.boxClass}`}>
+                <p className="truncate text-[10.5px] font-black text-[#1e1b4b]">{col.name}</p>
+                {col.chance !== 0 || col.fortune > 0 ? (
+                  <div className="mt-1 space-y-0.5 text-[10.5px] font-bold tabular-nums">
+                    {col.chance !== 0 && (
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-slate-500">Cơ Hội</span>
+                        <span className={`font-black ${col.chance < 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {col.chance < 0 ? `-${vnd(Math.abs(col.chance))}` : `+${vnd(col.chance)}`}
+                        </span>
+                      </div>
+                    )}
+                    {col.fortune > 0 && (
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-slate-500">Khí Vận</span>
+                        <span className="font-black text-violet-700">+{vnd(col.fortune)}</span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-[10px] font-bold text-slate-400">Không đổi</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       ) : null}
       <MemberSplitBar
         pctMale={pctMale}
