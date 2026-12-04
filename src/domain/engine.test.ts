@@ -308,6 +308,12 @@ describe('chance & fortune system', () => {
 
     expect(totals.a).toBe(2_000_000 - chanceAmount)
     expect(totals.b).toBe(1_000_000 + chanceAmount + fortuneBonus)
+
+    const adj = getMonthlyAdjustments(s, '2026-03')
+    expect(adj.b.fortuneBonus).toBe(0)
+    expect(adj.b.fortuneIncrease).toBe(fortuneBonus)
+    expect(adj.b.total).toBe(adj.b.chanceNet + fortuneBonus)
+    expect(adj.a.fortuneIncrease).toBe(0)
   })
 
   it('recovers exact pre-card reveal amounts in monthRevealed regardless of card order', () => {

@@ -159,8 +159,8 @@ export default function HomePage() {
   const activePctFemale = isBMale ? activeShareA : activeShareB
   const activeMoneyMale = isBMale ? activeAmountB : activeAmountA
   const activeMoneyFemale = isBMale ? activeAmountA : activeAmountB
-  const adjMale = isBMale ? adj.b.fortuneBonus : adj.a.fortuneBonus
-  const adjFemale = isBMale ? adj.a.fortuneBonus : adj.b.fortuneBonus
+  const adjMale = isBMale ? adj.b.fortuneIncrease : adj.a.fortuneIncrease
+  const adjFemale = isBMale ? adj.a.fortuneIncrease : adj.b.fortuneIncrease
   const chanceMale = isBMale ? adj.b.chanceNet : adj.a.chanceNet
   const chanceFemale = isBMale ? adj.a.chanceNet : adj.b.chanceNet
 

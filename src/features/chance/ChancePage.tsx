@@ -406,18 +406,29 @@ export default function ChancePage() {
               <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-indigo-700">Tháng {monthKey.slice(5)}</span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-emerald-100 bg-white p-2.5 shadow-sm">
-                <p className="truncate text-[10px] font-bold text-slate-500">Bạn · {myMember?.name}</p>
-                <p className={`mt-0.5 text-base font-black tabular-nums ${myAdj.total > 0 ? 'text-emerald-600' : myAdj.total < 0 ? 'text-rose-600' : 'text-slate-700'}`}>
-                  {myAdj.total > 0 ? `+${vnd(myAdj.total)}` : myAdj.total < 0 ? `-${vnd(Math.abs(myAdj.total))}` : '0đ'}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-pink-100 bg-white p-2.5 shadow-sm">
-                <p className="truncate text-[10px] font-bold text-slate-500">Người ấy · {partnerMember?.name}</p>
-                <p className={`mt-0.5 text-base font-black tabular-nums ${partnerAdj.total > 0 ? 'text-emerald-600' : partnerAdj.total < 0 ? 'text-rose-600' : 'text-slate-700'}`}>
-                  {partnerAdj.total > 0 ? `+${vnd(partnerAdj.total)}` : partnerAdj.total < 0 ? `-${vnd(Math.abs(partnerAdj.total))}` : '0đ'}
-                </p>
-              </div>
+              {[
+                { label: `Bạn · ${myMember?.name ?? ''}`, adj: myAdj, borderClass: 'border-emerald-100' },
+                { label: `Người ấy · ${partnerMember?.name ?? ''}`, adj: partnerAdj, borderClass: 'border-pink-100' },
+              ].map((col) => (
+                <div key={col.label} className={`rounded-2xl border ${col.borderClass} bg-white p-2.5 shadow-sm`}>
+                  <p className="truncate text-[10px] font-bold text-slate-500">{col.label}</p>
+                  <p className={`mt-0.5 text-base font-black tabular-nums ${col.adj.total > 0 ? 'text-emerald-600' : col.adj.total < 0 ? 'text-rose-600' : 'text-slate-700'}`}>
+                    {col.adj.total > 0 ? `+${vnd(col.adj.total)}` : col.adj.total < 0 ? `-${vnd(Math.abs(col.adj.total))}` : '0đ'}
+                  </p>
+                  {(col.adj.chanceNet !== 0 || col.adj.fortuneIncrease > 0) && (
+                    <p className="mt-0.5 truncate text-[10px] font-bold text-slate-500 tabular-nums">
+                      {[
+                        col.adj.chanceNet !== 0
+                          ? `Cơ Hội ${col.adj.chanceNet > 0 ? '+' : '-'}${vnd(Math.abs(col.adj.chanceNet))}`
+                          : null,
+                        col.adj.fortuneIncrease > 0 ? `Khí Vận +${vnd(col.adj.fortuneIncrease)}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -758,6 +769,7 @@ export default function ChancePage() {
                   desc: f.description,
                   used: f.used,
                   usedAt: f.usedAt,
+                  bonus: (f.contributionBonus || 0) + (f.appliedBonus || 0),
                 })),
               ]
                 .sort((a, b) => b.at.localeCompare(a.at))
@@ -805,6 +817,11 @@ export default function ChancePage() {
                           >
                             {item.used ? 'Đã dùng' : 'Trong túi'}
                           </span>
+                          {item.used && item.bonus > 0 && (
+                            <span className="mt-0.5 block text-[10px] font-black text-purple-700 tabular-nums">
+                              +{vnd(item.bonus)}
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>

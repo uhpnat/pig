@@ -134,8 +134,8 @@ export interface MonthlyAdjustmentItem {
 }
 
 export interface MonthlyAdjustments {
-  a: { chanceNet: number; fortuneBonus: number; total: number; items: MonthlyAdjustmentItem[] }
-  b: { chanceNet: number; fortuneBonus: number; total: number; items: MonthlyAdjustmentItem[] }
+  a: { chanceNet: number; fortuneBonus: number; fortuneIncrease: number; total: number; items: MonthlyAdjustmentItem[] }
+  b: { chanceNet: number; fortuneBonus: number; fortuneIncrease: number; total: number; items: MonthlyAdjustmentItem[] }
 }
 
 export function getMonthlyAdjustments(
@@ -143,8 +143,8 @@ export function getMonthlyAdjustments(
   monthKey: string,
 ): MonthlyAdjustments {
   const result: MonthlyAdjustments = {
-    a: { chanceNet: 0, fortuneBonus: 0, total: 0, items: [] },
-    b: { chanceNet: 0, fortuneBonus: 0, total: 0, items: [] },
+    a: { chanceNet: 0, fortuneBonus: 0, fortuneIncrease: 0, total: 0, items: [] },
+    b: { chanceNet: 0, fortuneBonus: 0, fortuneIncrease: 0, total: 0, items: [] },
   }
 
   // Older events (without transfer) moved partner → opener. New cards move
@@ -175,26 +175,32 @@ export function getMonthlyAdjustments(
     }
   }
 
-  // 2. Legacy Fortune Cards: virtual multiplier bonuses. New multipliers are
-  // stored in the contribution itself and must not be counted a second time.
+  // 2. Fortune Cards: keep `fortuneBonus` strictly for legacy virtual bonuses
+  // (`appliedBonus`) so confirmed monthly totals are never double-counted, while
+  // `fortuneIncrease` tracks the total multiplier increase for UI summaries.
   for (const f of state.fortuneCards ?? []) {
-    if (f.used && f.usedAt && f.usedAt.startsWith(monthKey) && f.effect === 'multiplier') {
+    const usedDate = f.usedDate || (f.usedAt ? f.usedAt.slice(0, 10) : '')
+    if (f.used && usedDate.startsWith(monthKey) && f.effect === 'multiplier') {
       const target = f.usedOn || f.member
-      const bonus = f.appliedBonus || 0
-      if (bonus > 0) {
-        result[target].fortuneBonus += bonus
+      const legacyBonus = f.appliedBonus || 0
+      const displayBonus = legacyBonus + (f.contributionBonus || 0)
+      if (legacyBonus > 0) {
+        result[target].fortuneBonus += legacyBonus
+      }
+      if (displayBonus > 0) {
+        result[target].fortuneIncrease += displayBonus
         result[target].items.push({
-          date: f.date,
+          date: usedDate || f.date,
           type: 'fortune',
-          title: `⚡ Khí Vận: ${f.name}`,
-          amount: bonus,
+          title: `Khí Vận: ${f.name}`,
+          amount: displayBonus,
         })
       }
     }
   }
 
-  result.a.total = result.a.chanceNet + result.a.fortuneBonus
-  result.b.total = result.b.chanceNet + result.b.fortuneBonus
+  result.a.total = result.a.chanceNet + result.a.fortuneIncrease
+  result.b.total = result.b.chanceNet + result.b.fortuneIncrease
 
   return result
 }

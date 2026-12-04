@@ -110,7 +110,7 @@ export function MonthSummaryCard({
       </div>
       {(adjMale || adjFemale) ? (
         <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-purple-700">
-          <span>🔮 Thưởng Khí Vận:</span>
+          <span>Tăng từ Khí Vận:</span>
           <span>
             {memberMale.name}: {adjMale && adjMale > 0 ? `+${vnd(adjMale)}` : adjMale ? `-${vnd(Math.abs(adjMale))}` : '0đ'} ·{' '}
             {memberFemale.name}: {adjFemale && adjFemale > 0 ? `+${vnd(adjFemale)}` : adjFemale ? `-${vnd(Math.abs(adjFemale))}` : '0đ'}
@@ -126,8 +126,12 @@ export function MonthSummaryCard({
           </span>
         </div>
       ) : null}
-      {(chanceMale || chanceFemale) ? (
-        <p className="mt-0.5 text-[9px] font-semibold text-slate-500">Số góp tháng sẽ cập nhật sau khi cả hai xác nhận 2/2; điều chuyển không làm đổi tổng quỹ.</p>
+      {(chanceMale || chanceFemale || adjMale || adjFemale) ? (
+        <p className="mt-0.5 text-[9px] font-semibold text-slate-500">
+          {(chanceMale || chanceFemale)
+            ? 'Số góp tháng sẽ cập nhật sau khi cả hai xác nhận 2/2; điều chuyển không làm đổi tổng quỹ.'
+            : 'Số tiền tăng từ Khí Vận sẽ cộng vào heo tháng sau khi cả hai xác nhận 2/2.'}
+        </p>
       ) : null}
       <MemberSplitBar
         pctMale={pctMale}
