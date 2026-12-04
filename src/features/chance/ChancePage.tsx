@@ -397,44 +397,47 @@ export default function ChancePage() {
             </div>
           </div>
 
-          <div className="relative mt-4 rounded-[24px] border border-indigo-100 bg-slate-50/80 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[.14em] text-slate-500">Điều chỉnh tiền góp từ thẻ</p>
-                <p className="mt-0.5 text-[11px] font-bold text-slate-500">Giảm góp (xanh) · Góp thêm (đỏ/tím)</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-indigo-700">Tháng {monthKey.slice(5)}</span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                { label: `Bạn · ${myMember?.name ?? ''}`, adj: myAdj, borderClass: 'border-indigo-100' },
-                { label: `Người ấy · ${partnerMember?.name ?? ''}`, adj: partnerAdj, borderClass: 'border-pink-100' },
-              ].map((col) => (
-                <div key={col.label} className={`rounded-2xl border ${col.borderClass} bg-white p-2.5 shadow-sm`}>
-                  <p className="truncate text-[10.5px] font-extrabold text-slate-500">{col.label}</p>
-                  <p className={`mt-0.5 text-base font-black tabular-nums ${col.adj.total < 0 ? 'text-emerald-600' : col.adj.total > 0 ? 'text-rose-600' : 'text-slate-600'}`}>
-                    {col.adj.total < 0 ? `-${vnd(Math.abs(col.adj.total))}` : col.adj.total > 0 ? `+${vnd(col.adj.total)}` : '0đ'}
-                  </p>
-                  <p className={`text-[9.5px] font-bold ${col.adj.total < 0 ? 'text-emerald-600' : col.adj.total > 0 ? 'text-rose-500' : 'text-slate-400'}`}>
-                    {col.adj.total < 0 ? 'Được giảm góp' : col.adj.total > 0 ? 'Cần góp thêm' : 'Chưa biến động'}
-                  </p>
-                  <div className="mt-2 space-y-1 border-t border-slate-100 pt-1.5 text-[10.5px] font-bold tabular-nums">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-slate-500">Cơ Hội</span>
-                      <span className={`font-black ${col.adj.chanceNet < 0 ? 'text-emerald-600' : col.adj.chanceNet > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
-                        {col.adj.chanceNet < 0 ? `-${vnd(Math.abs(col.adj.chanceNet))}` : col.adj.chanceNet > 0 ? `+${vnd(col.adj.chanceNet)}` : '0đ'}
+          <div className="relative mt-3 grid grid-cols-2 gap-2.5">
+            {[
+              { id: myMemberId, member: myMember, adj: myAdj },
+              { id: partnerMemberId, member: partnerMember, adj: partnerAdj },
+            ].map((col) => {
+              const isMale = col.member?.gender === 'male'
+              return (
+                <div
+                  key={col.id}
+                  className={`rounded-2xl border p-2.5 ${
+                    isMale ? 'border-sky-200/80 bg-sky-50/75' : 'border-pink-200/80 bg-pink-50/75'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Avatar value={col.member?.avatar || (isMale ? 'boy' : 'girl')} size={20} />
+                    <span className="truncate text-[11px] font-black text-[#1e1b4b]">
+                      {col.member?.name ?? ''}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {col.adj.chanceNet !== 0 && (
+                      <span
+                        className={`rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm ${
+                          col.adj.chanceNet < 0 ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        Cơ Hội {col.adj.chanceNet < 0 ? '-' : '+'}{vnd(Math.abs(col.adj.chanceNet))}
                       </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-slate-500">Khí Vận</span>
-                      <span className={`font-black ${col.adj.fortuneIncrease > 0 ? 'text-violet-700' : 'text-slate-400'}`}>
-                        {col.adj.fortuneIncrease > 0 ? `+${vnd(col.adj.fortuneIncrease)}` : '0đ'}
+                    )}
+                    {col.adj.fortuneIncrease > 0 && (
+                      <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-violet-700 tabular-nums shadow-sm">
+                        Khí Vận +{vnd(col.adj.fortuneIncrease)}
                       </span>
-                    </div>
+                    )}
+                    {col.adj.chanceNet === 0 && col.adj.fortuneIncrease === 0 && (
+                      <span className="text-[10px] font-bold text-slate-400">Chưa có biến động</span>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
+              )
+            })}
           </div>
 
           <div className="relative mt-3 grid grid-cols-2 gap-2.5">

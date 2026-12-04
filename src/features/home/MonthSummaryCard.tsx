@@ -108,64 +108,37 @@ export function MonthSummaryCard({
           👧 {memberFemale.name}: {vnd(moneyFemale)} ({pctFemale.toFixed(0)}%)
         </span>
       </div>
-      {(chanceMale || chanceFemale || adjMale || adjFemale) ? (
-        <div className="mt-2 rounded-xl border border-indigo-100/80 bg-white/80 p-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">
-              Biến động tiền góp từ thẻ
-            </span>
-            <span className="text-[9.5px] font-bold text-slate-400">
-              Duyệt 2/2 để vào quỹ
-            </span>
-          </div>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-            {[
-              {
-                name: memberMale.name,
-                chance: chanceMale,
-                fortune: adjMale ?? 0,
-                boxClass: 'border-sky-100 bg-sky-50/45',
-              },
-              {
-                name: memberFemale.name,
-                chance: chanceFemale,
-                fortune: adjFemale ?? 0,
-                boxClass: 'border-pink-100 bg-pink-50/45',
-              },
-            ].map((col) => (
-              <div key={col.name} className={`rounded-lg border px-2 py-1.5 ${col.boxClass}`}>
-                <p className="truncate text-[10.5px] font-black text-[#1e1b4b]">{col.name}</p>
-                {col.chance !== 0 || col.fortune > 0 ? (
-                  <div className="mt-1 space-y-0.5 text-[10.5px] font-bold tabular-nums">
-                    {col.chance !== 0 && (
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-slate-500">Cơ Hội</span>
-                        <span className={`font-black ${col.chance < 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                          {col.chance < 0 ? `-${vnd(Math.abs(col.chance))}` : `+${vnd(col.chance)}`}
-                        </span>
-                      </div>
-                    )}
-                    {col.fortune > 0 && (
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-slate-500">Khí Vận</span>
-                        <span className="font-black text-violet-700">+{vnd(col.fortune)}</span>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-1 text-[10px] font-bold text-slate-400">Không đổi</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
       <MemberSplitBar
         pctMale={pctMale}
         pctFemale={pctFemale}
         hasData={monthSaved > 0}
         className="mt-1.5"
       />
+      {(chanceMale || chanceFemale || adjMale || adjFemale) ? (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {[
+            { key: 'male', chance: chanceMale, fortune: adjMale ?? 0, align: 'justify-start' },
+            { key: 'female', chance: chanceFemale, fortune: adjFemale ?? 0, align: 'justify-end' },
+          ].map((col) => (
+            <div key={col.key} className={`flex flex-wrap items-center gap-1 ${col.align}`}>
+              {col.chance !== 0 && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums ${
+                    col.chance < 0 ? 'bg-emerald-100/90 text-emerald-700' : 'bg-rose-100/90 text-rose-700'
+                  }`}
+                >
+                  Cơ Hội {col.chance < 0 ? '-' : '+'}{vnd(Math.abs(col.chance))}
+                </span>
+              )}
+              {col.fortune > 0 && (
+                <span className="rounded-full bg-violet-100/90 px-2 py-0.5 text-[10px] font-black text-violet-700 tabular-nums">
+                  Khí Vận +{vnd(col.fortune)}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }
