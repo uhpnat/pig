@@ -135,11 +135,16 @@ export function monthRevealed(
   }
 
   for (const f of fortuneCards) {
-    if (!f.used || f.effect !== 'multiplier' || (f.contributionBonus ?? 0) <= 0) continue
+    if (!f.used) continue
     const appliedDate = f.usedDate || (f.usedAt ? f.usedAt.slice(0, 10) : f.date)
     if (!revealedDates.has(appliedDate)) continue
-    const target: MemberId = f.usedOn || f.member
-    out[target] -= f.contributionBonus!
+    if (f.effect === 'multiplier' && (f.contributionBonus ?? 0) > 0) {
+      const target: MemberId = f.usedOn || f.member
+      out[target] -= f.contributionBonus!
+    } else if (f.effect === 'swap' && f.swapDelta) {
+      out.a -= f.swapDelta.a
+      out.b -= f.swapDelta.b
+    }
   }
 
   out.a = Math.max(0, out.a)

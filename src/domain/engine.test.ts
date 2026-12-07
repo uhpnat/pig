@@ -422,5 +422,62 @@ describe('chance & fortune system', () => {
     expect(fallbackRecovered.fortuneCards?.[0].usedDate).toBe('2026-12-03')
     expect(fallbackRecovered.fortuneCards?.[0].contributionBonus).toBe(35200)
   })
+
+  it('swaps daily amounts cleanly between partners without clawback and rejects equal amounts', () => {
+    const seq = (values: number[]) => {
+      let i = 0
+      return () => values[i++] ?? 0
+    }
+
+    const date = '2026-12-05'
+    const nextDate = '2026-12-06'
+    let s = revealToday(saveJourney(createInitialState(), { ...J(), monthlyBudgetOverride: 3_000_000 }), date, 'a', seededRand(3)).state
+    const oldA = s.reveals[0].amounts.a
+    const oldB = s.reveals[0].amounts.b
+    expect(oldA).not.toBe(oldB)
+
+    // Pre-mark 1/2 on one contribution to confirm swap resets both to 0/2 pending
+    const contribA0 = s.contributions.find((c) => c.date === date && c.member === 'a')!
+    s = confirmContribution(s, contribA0.id, `${date}T09:00:00Z`, 'a')
+
+    const drawn = drawFortune(s, 'a', date, `${date}T09:05:00Z`, seq([0.5]))
+    expect(drawn.card.effect).toBe('swap')
+    s = drawn.nextState
+
+    // Equal amounts cannot be swapped and do not consume the card
+    const equalState = structuredClone(s)
+    equalState.reveals[0].amounts = { a: 50000, b: 50000 }
+    for (const c of equalState.contributions) c.amount = 50000
+    expect(() => useFortuneCard(equalState, drawn.card.id, 'a', 'b', date)).toThrow(/bằng nhau/)
+    expect(equalState.fortuneCards?.find((c) => c.id === drawn.card.id)?.used).toBe(false)
+
+    // Real swap: A <-> B cleanly without zeroing either side or adding them together
+    s = useFortuneCard(s, drawn.card.id, 'a', 'b', date, `${date}T09:10:00Z`)
+    const afterA = s.contributions.find((c) => c.date === date && c.member === 'a')!
+    const afterB = s.contributions.find((c) => c.date === date && c.member === 'b')!
+    expect(afterA.amount).toBe(oldB)
+    expect(afterB.amount).toBe(oldA)
+    expect(afterA.amount + afterB.amount).toBe(oldA + oldB)
+    expect(s.reveals[0].amounts).toEqual({ a: oldB, b: oldA })
+    expect(afterA.status).toBe('pending')
+    expect(afterB.status).toBe('pending')
+    expect(afterA.confirmedBy).toEqual([])
+    expect(afterB.confirmedBy).toEqual([])
+
+    const usedCard = s.fortuneCards?.find((c) => c.id === drawn.card.id)
+    expect(usedCard?.used).toBe(true)
+    expect(usedCard?.swapDelta).toEqual({ a: oldB - oldA, b: oldA - oldB })
+
+    // monthRevealed recovers exact pre-swap base amounts
+    expect(monthRevealed(s.reveals, nextDate, s.chanceEvents, s.fortuneCards)).toEqual({ a: oldA, b: oldB })
+
+    // Stats report signed fortuneIncrease while keeping legacy fortuneBonus at 0
+    const adj = getMonthlyAdjustments(s, '2026-12')
+    expect(adj.a.fortuneBonus).toBe(0)
+    expect(adj.b.fortuneBonus).toBe(0)
+    expect(adj.a.fortuneIncrease).toBe(oldB - oldA)
+    expect(adj.b.fortuneIncrease).toBe(oldA - oldB)
+    expect(adj.a.fortuneIncrease + adj.b.fortuneIncrease).toBe(0)
+  })
 })
 

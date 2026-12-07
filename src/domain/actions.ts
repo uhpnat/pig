@@ -666,7 +666,7 @@ const FORTUNE_SPECIAL_TEMPLATES: Record<Exclude<FortuneEffect, 'multiplier'>, Fo
   swap: {
     effect: 'swap',
     name: '🔄 Hoán Đổi Định Mệnh',
-    description: 'Đổi số tiền mở quỹ ngày hôm nay với đối phương nếu đối phương bốc trúng số to hơn!',
+    description: 'Hoán đổi số tiền góp ngày hôm nay giữa bạn và người ấy!',
     icon: '🔄',
   },
   sweet_reward: {
@@ -804,6 +804,35 @@ export function useFortuneCard(
     // counted as a separate virtual amount in the savings total.
     card.appliedBonus = 0
     effectDesc = `${targetName} góp ${vnd(targetContribution.amount)} hôm nay (tăng ${vnd(bonus)}). Khoản góp cần xác nhận lại 2/2.`
+  } else if (card.effect === 'swap') {
+    const todayReveal = s.reveals.find((r) => r.date === today)
+    const contribA = todayReveal
+      ? s.contributions.find((item) => item.revealId === todayReveal.id && item.member === 'a')
+      : undefined
+    const contribB = todayReveal
+      ? s.contributions.find((item) => item.revealId === todayReveal.id && item.member === 'b')
+      : undefined
+    if (!todayReveal || !contribA || !contribB) {
+      throw new DomainError('INVALID', 'Không tìm thấy khoản góp hôm nay của hai bạn để hoán đổi.')
+    }
+    const oldA = contribA.amount
+    const oldB = contribB.amount
+    if (oldA === oldB) {
+      throw new DomainError('INVALID', 'Số tiền góp hôm nay của hai bạn đang bằng nhau, chưa cần dùng thẻ Hoán Đổi.')
+    }
+    contribA.amount = oldB
+    contribB.amount = oldA
+    for (const contribution of [contribA, contribB]) {
+      contribution.confirmedBy = []
+      contribution.confirmedAt = null
+      contribution.status = 'pending'
+      contribution.confirmationResetAt = now
+    }
+    todayReveal.amounts = { a: oldB, b: oldA }
+    todayReveal.updatedAt = now
+    card.swapDelta = { a: oldB - oldA, b: oldA - oldB }
+    card.appliedBonus = 0
+    effectDesc = `Đã đổi tiền góp hôm nay: ${j.members.a.name} ${vnd(oldA)} → ${vnd(oldB)}, ${j.members.b.name} ${vnd(oldB)} → ${vnd(oldA)}. Cả hai cần xác nhận lại 2/2.`
   }
 
   pushActivity(s, {

@@ -130,9 +130,13 @@ export function MonthSummaryCard({
                   Cơ Hội {col.chance < 0 ? '-' : '+'}{vnd(Math.abs(col.chance))}
                 </span>
               )}
-              {col.fortune > 0 && (
-                <span className="rounded-full bg-violet-100/90 px-2 py-0.5 text-[10px] font-black text-violet-700 tabular-nums">
-                  Khí Vận +{vnd(col.fortune)}
+              {col.fortune !== 0 && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums ${
+                    col.fortune < 0 ? 'bg-emerald-100/90 text-emerald-700' : 'bg-violet-100/90 text-violet-700'
+                  }`}
+                >
+                  Khí Vận {col.fortune < 0 ? '-' : '+'}{vnd(Math.abs(col.fortune))}
                 </span>
               )}
             </div>

@@ -218,6 +218,7 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
         ...winner,
         usedDate: winner.usedDate ?? prev.usedDate ?? f.usedDate,
         contributionBonus: winner.contributionBonus ?? prev.contributionBonus ?? f.contributionBonus,
+        swapDelta: winner.swapDelta ?? prev.swapDelta ?? f.swapDelta,
       })
     }
   }

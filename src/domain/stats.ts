@@ -177,10 +177,12 @@ export function getMonthlyAdjustments(
 
   // 2. Fortune Cards: keep `fortuneBonus` strictly for legacy virtual bonuses
   // (`appliedBonus`) so confirmed monthly totals are never double-counted, while
-  // `fortuneIncrease` tracks the total multiplier increase for UI summaries.
+  // `fortuneIncrease` tracks multiplier and swap card impacts for UI summaries.
   for (const f of state.fortuneCards ?? []) {
     const usedDate = f.usedDate || (f.usedAt ? f.usedAt.slice(0, 10) : '')
-    if (f.used && usedDate.startsWith(monthKey) && f.effect === 'multiplier') {
+    if (!f.used || !usedDate.startsWith(monthKey)) continue
+
+    if (f.effect === 'multiplier') {
       const target = f.usedOn || f.member
       const legacyBonus = f.appliedBonus || 0
       const displayBonus = legacyBonus + (f.contributionBonus || 0)
@@ -195,6 +197,19 @@ export function getMonthlyAdjustments(
           title: `Khí Vận: ${f.name}`,
           amount: displayBonus,
         })
+      }
+    } else if (f.effect === 'swap' && f.swapDelta) {
+      for (const k of ['a', 'b'] as MemberId[]) {
+        const delta = f.swapDelta[k] || 0
+        if (delta !== 0) {
+          result[k].fortuneIncrease += delta
+          result[k].items.push({
+            date: usedDate || f.date,
+            type: 'fortune',
+            title: `Khí Vận: ${f.name}`,
+            amount: delta,
+          })
+        }
       }
     }
   }

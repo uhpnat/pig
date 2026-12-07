@@ -223,7 +223,19 @@ export default function ChancePage() {
   const iOpenedChanceToday = !!todayChance && todayChance.member === myMemberId
   const canOpenChanceCard = areDailyContributionsAwaitingConfirmation(state, today)
   const canUseFortuneCard = canOpenChanceCard
-  const selectedDailyContribution = state.contributions.find((item) => item.date === today && item.member === targetMember)
+  const todayReveal = state.reveals.find((r) => r.date === today)
+  const findDailyContribution = (member: MemberId) =>
+    (todayReveal
+      ? state.contributions.find((item) => item.revealId === todayReveal.id && item.member === member)
+      : undefined) ?? state.contributions.find((item) => item.date === today && item.member === member)
+  const selectedDailyContribution = findDailyContribution(targetMember)
+  const myDailyContribution = findDailyContribution(myMemberId)
+  const partnerDailyContribution = findDailyContribution(partnerMemberId)
+  const swapAmountsEqual =
+    activatingCard?.effect === 'swap' &&
+    myDailyContribution !== undefined &&
+    partnerDailyContribution !== undefined &&
+    myDailyContribution.amount === partnerDailyContribution.amount
   const multiplierIncrease = activatingCard?.effect === 'multiplier'
     ? Math.round((selectedDailyContribution?.amount ?? 0) * ((activatingCard.multiplier ?? 1.25) - 1))
     : 0
@@ -330,6 +342,9 @@ export default function ChancePage() {
         if (activatingCard.effect === 'multiplier') {
           const newAmount = (selectedDailyContribution?.amount ?? 0) + multiplierIncrease
           toast(`Khoản góp hôm nay của ${targetName} đã tăng lên ${vnd(newAmount)}. Cần xác nhận lại 2/2.`)
+        } else if (activatingCard.effect === 'swap') {
+          celebrate()
+          toast(`Đã hoán đổi tiền góp hôm nay: ${myMember?.name ?? 'Bạn'} ${vnd(partnerDailyContribution?.amount ?? 0)}, ${partnerMember?.name ?? 'Người ấy'} ${vnd(myDailyContribution?.amount ?? 0)}. Cần xác nhận lại 2/2.`)
         } else {
           celebrate()
           toast(`Đã kích hoạt ${activatingCard.name} lên ${targetName}.`)
@@ -426,9 +441,13 @@ export default function ChancePage() {
                         Cơ Hội {col.adj.chanceNet < 0 ? '-' : '+'}{vnd(Math.abs(col.adj.chanceNet))}
                       </span>
                     )}
-                    {col.adj.fortuneIncrease > 0 && (
-                      <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-violet-700 tabular-nums shadow-sm">
-                        Khí Vận +{vnd(col.adj.fortuneIncrease)}
+                    {col.adj.fortuneIncrease !== 0 && (
+                      <span
+                        className={`rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm ${
+                          col.adj.fortuneIncrease < 0 ? 'text-emerald-600' : 'text-violet-700'
+                        }`}
+                      >
+                        Khí Vận {col.adj.fortuneIncrease < 0 ? '-' : '+'}{vnd(Math.abs(col.adj.fortuneIncrease))}
                       </span>
                     )}
                     {col.adj.chanceNet === 0 && col.adj.fortuneIncrease === 0 && (
@@ -778,6 +797,7 @@ export default function ChancePage() {
                   used: f.used,
                   usedAt: f.usedAt,
                   bonus: (f.contributionBonus || 0) + (f.appliedBonus || 0),
+                  swapDelta: f.swapDelta?.[myMemberId] ?? 0,
                 })),
               ]
                 .sort((a, b) => b.at.localeCompare(a.at))
@@ -828,6 +848,15 @@ export default function ChancePage() {
                           {item.used && item.bonus > 0 && (
                             <span className="mt-0.5 block text-[10px] font-black text-purple-700 tabular-nums">
                               +{vnd(item.bonus)}
+                            </span>
+                          )}
+                          {item.used && item.bonus === 0 && item.swapDelta !== 0 && (
+                            <span
+                              className={`mt-0.5 block text-[10px] font-black tabular-nums ${
+                                item.swapDelta < 0 ? 'text-emerald-600' : 'text-violet-700'
+                              }`}
+                            >
+                              {item.swapDelta < 0 ? '-' : '+'}{vnd(Math.abs(item.swapDelta))}
                             </span>
                           )}
                         </div>
@@ -1031,50 +1060,83 @@ export default function ChancePage() {
               </div>
             )}
 
+            {activatingCard.effect === 'swap' && myDailyContribution && partnerDailyContribution && (
+              <div className="mt-3 rounded-2xl border border-violet-100 bg-white p-3">
+                <p className="text-[10px] font-black uppercase tracking-wide text-violet-600">Khoản góp sau khi hoán đổi</p>
+                <div className="mt-1.5 space-y-1 text-xs font-extrabold">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">{myMember?.name ?? 'Bạn'}</span>
+                    <span className="text-slate-500 tabular-nums">
+                      {vnd(myDailyContribution.amount)} <span className="text-violet-500">→</span>{' '}
+                      <span className="text-[#1e1b4b]">{vnd(partnerDailyContribution.amount)}</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">{partnerMember?.name ?? 'Người ấy'}</span>
+                    <span className="text-slate-500 tabular-nums">
+                      {vnd(partnerDailyContribution.amount)} <span className="text-violet-500">→</span>{' '}
+                      <span className="text-[#1e1b4b]">{vnd(myDailyContribution.amount)}</span>
+                    </span>
+                  </div>
+                </div>
+                {swapAmountsEqual ? (
+                  <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10.5px] font-bold leading-relaxed text-amber-900">
+                    Số tiền góp hôm nay của hai bạn đang bằng nhau nên không cần hoán đổi.
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-[10px] font-bold leading-relaxed text-slate-500">
+                    Cả hai khoản góp sẽ cần xác nhận lại 2/2 trước khi tính vào heo.
+                  </p>
+                )}
+              </div>
+            )}
+
             {!canUseFortuneCard && (
               <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-bold leading-relaxed text-amber-900">
                 Chưa thể sử dụng: khoản góp của cả hai người trong ngày phải vẫn ở trạng thái chờ xác nhận 2/2.
               </p>
             )}
 
-            <div className="mt-4">
-              <label className="block text-xs font-black text-slate-700">Chọn người áp dụng:</label>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={usingFortuneCard}
-                  onClick={() => setTargetMember(myMemberId === 'a' ? 'b' : 'a')}
-                  className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left transition-all disabled:cursor-wait disabled:opacity-60 ${
-                    targetMember !== myMemberId
-                      ? 'border-purple-600 bg-purple-50 text-purple-950 font-black shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-600 font-bold'
-                  }`}
-                >
-                  <Avatar value={partnerMember?.avatar || 'boy'} size={32} />
-                  <div>
-                    <p className="text-xs font-black">{partnerMember?.name ?? 'Người ấy'}</p>
-                    <p className="text-[10px] text-slate-500">Đối phương</p>
-                  </div>
-                </button>
+            {activatingCard.effect !== 'swap' && (
+              <div className="mt-4">
+                <label className="block text-xs font-black text-slate-700">Chọn người áp dụng:</label>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={usingFortuneCard}
+                    onClick={() => setTargetMember(myMemberId === 'a' ? 'b' : 'a')}
+                    className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left transition-all disabled:cursor-wait disabled:opacity-60 ${
+                      targetMember !== myMemberId
+                        ? 'border-purple-600 bg-purple-50 text-purple-950 font-black shadow-sm'
+                        : 'border-slate-200 bg-white text-slate-600 font-bold'
+                    }`}
+                  >
+                    <Avatar value={partnerMember?.avatar || 'boy'} size={32} />
+                    <div>
+                      <p className="text-xs font-black">{partnerMember?.name ?? 'Người ấy'}</p>
+                      <p className="text-[10px] text-slate-500">Đối phương</p>
+                    </div>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={usingFortuneCard}
-                  onClick={() => setTargetMember(myMemberId)}
-                  className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left transition-all disabled:cursor-wait disabled:opacity-60 ${
-                    targetMember === myMemberId
-                      ? 'border-purple-600 bg-purple-50 text-purple-950 font-black shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-600 font-bold'
-                  }`}
-                >
-                  <Avatar value={myMember?.avatar || 'girl'} size={32} />
-                  <div>
-                    <p className="text-xs font-black">{myMember?.name ?? 'Bản thân'}</p>
-                    <p className="text-[10px] text-slate-500">Bản thân mình</p>
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    disabled={usingFortuneCard}
+                    onClick={() => setTargetMember(myMemberId)}
+                    className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left transition-all disabled:cursor-wait disabled:opacity-60 ${
+                      targetMember === myMemberId
+                        ? 'border-purple-600 bg-purple-50 text-purple-950 font-black shadow-sm'
+                        : 'border-slate-200 bg-white text-slate-600 font-bold'
+                    }`}
+                  >
+                    <Avatar value={myMember?.avatar || 'girl'} size={32} />
+                    <div>
+                      <p className="text-xs font-black">{myMember?.name ?? 'Bản thân'}</p>
+                      <p className="text-[10px] text-slate-500">Bản thân mình</p>
+                    </div>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="mt-5 flex gap-2">
               <button
@@ -1087,7 +1149,7 @@ export default function ChancePage() {
               </button>
               <button
                 type="button"
-                disabled={!canUseFortuneCard || usingFortuneCard}
+                disabled={!canUseFortuneCard || usingFortuneCard || swapAmountsEqual}
                 onClick={handleActivateCard}
                 className="btn flex-1 !py-3 !text-xs disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
               >

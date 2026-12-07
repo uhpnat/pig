@@ -195,6 +195,8 @@ export interface FortuneCard {
   usedDate?: string
   /** Multiplier bonus added directly to that day's reveal/contribution (excluded from monthly budget clawback). */
   contributionBonus?: number
+  /** Signed per-member delta applied by a swap card (excluded from monthly budget clawback). */
+  swapDelta?: Record<MemberId, number>
   /** Legacy virtual multiplier bonus; new multipliers are added to the contribution itself. */
   appliedBonus?: number
 }
